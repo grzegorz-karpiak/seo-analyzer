@@ -1,6 +1,7 @@
 # SEO Analyzer
 
 [![CI](https://github.com/grzegorz-karpiak/seo-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/grzegorz-karpiak/seo-analyzer/actions/workflows/ci.yml)
+[![StyleCI](https://styleci.io/repos/161350613/shield?branch=master)](https://styleci.io/repos/161350613)
 [![Packagist](https://img.shields.io/packagist/v/grgk/seo-analyzer.svg)](https://packagist.org/packages/grgk/seo-analyzer)
 [![PHP](https://img.shields.io/packagist/php-v/grgk/seo-analyzer.svg)](https://packagist.org/packages/grgk/seo-analyzer)
 [![License](https://img.shields.io/packagist/l/grgk/seo-analyzer.svg)](https://opensource.org/licenses/MIT)
