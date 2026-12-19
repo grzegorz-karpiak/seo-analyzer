@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\Metric\Page;
 
 use SeoAnalyzer\Factor;
@@ -7,38 +9,44 @@ use SeoAnalyzer\Metric\KeywordBasedMetricInterface;
 
 class KeywordDensityMetric extends AbstractKeywordDensityMetric implements KeywordBasedMetricInterface
 {
-    public $description = 'Keyword density in page content';
+    public string $description = 'Keyword density in page content';
 
     /**
      * @inheritdoc
      */
     public function analyze(): string
     {
-        $keywords = $this->analyseKeywords($this->value['text'], $this->value['stop_words']);
-        unset($this->value);
-        $this->value[Factor::KEYWORDS] = $keywords;
+        $data = is_array($this->value) ? $this->value : [];
+        $text = is_string($data['text'] ?? null) ? $data['text'] : '';
+        $stopWords = $this->normalizeStopWords($data['stop_words'] ?? []);
+        $keywords = $this->analyseKeywords($text, $stopWords);
         $overusedWords = $this->getOverusedKeywords($keywords);
-        if (!empty($this->keyword)) {
+        if ($this->keyword !== null && $this->keyword !== '') {
             return $this->analyzeWithKeyword($keywords, $overusedWords);
         }
-        if (!empty($overusedWords)) {
-            $this->value['overused'] = $overusedWords;
+        if ($overusedWords !== []) {
+            $this->value = [Factor::KEYWORDS => $keywords, 'overused' => $overusedWords];
             $this->impact = 3;
             return 'There are some overused keywords on site. You should consider limiting the use of overused phrases';
         }
+        $this->value = [Factor::KEYWORDS => $keywords];
         return 'The keywords density on the site looks good';
     }
 
-    protected function analyzeWithKeyword(array $keywords, array $overusedWords): string
+    /**
+     * @param array<int, array<string, float>> $keywords
+     * @param list<string> $overusedWords
+     * @return string
+     */
+    private function analyzeWithKeyword(array $keywords, array $overusedWords): string
     {
+        $keyword = $this->keyword ?? '';
         $this->name = 'KeywordDensityKeyword';
-        unset($this->value);
-        $this->value[Factor::KEYWORDS] = $keywords;
-        $this->value[Factor::KEYWORD] = $this->keyword;
+        $this->value = [Factor::KEYWORDS => $keywords, Factor::KEYWORD => $keyword];
         $isPresent = false;
-        foreach ($this->getPhrases() as $phrase) {
-            if (stripos($phrase, $this->keyword) !== false) {
-                if (in_array($this->keyword, $overusedWords)) {
+        foreach ($this->getPhrases($keywords) as $phrase) {
+            if (stripos($phrase, $keyword) !== false) {
+                if (in_array($keyword, $overusedWords, true)) {
                     $this->impact = 4;
                     return 'The key phrase is overused on the site. Try to reduce its occurrence';
                 }
@@ -52,8 +60,18 @@ class KeywordDensityMetric extends AbstractKeywordDensityMetric implements Keywo
         return 'Good! The key phrase is present in most popular keywords on the site';
     }
 
-    private function getPhrases()
+    /**
+     * @param array<int, array<string, float>> $keywords
+     * @return list<string>
+     */
+    private function getPhrases(array $keywords): array
     {
-        return array_keys(array_merge(...$this->value[Factor::KEYWORDS]));
+        $phrases = [];
+        foreach ($keywords as $phrasesGroup) {
+            foreach (array_keys($phrasesGroup) as $phrase) {
+                $phrases[] = (string) $phrase;
+            }
+        }
+        return $phrases;
     }
 }

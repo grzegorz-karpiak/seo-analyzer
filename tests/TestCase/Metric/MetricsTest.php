@@ -1,56 +1,75 @@
 <?php
+
+declare(strict_types=1);
+
 namespace Tests\TestCase\Metric;
 
-use ReflectionException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use SeoAnalyzer\Analyzer;
 use SeoAnalyzer\Metric\MetricFactory;
 use Symfony\Component\Translation\Translator;
 use Tests\TestCase;
 
-class MetricsTest extends TestCase
+final class MetricsTest extends TestCase
 {
-    /**
-     * @var Translator
-     */
-    protected $translator;
+    private Translator $translator;
 
-    public function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $analyzer = new Analyzer();
         $analyzer->setUpTranslator('pl_PL');
-        $this->translator = $analyzer->translator;
+        $translator = $analyzer->translator;
+        self::assertInstanceOf(Translator::class, $translator);
+        $this->translator = $translator;
     }
 
     /**
-     * @param string $metricKey
      * @param mixed $input
-     * @param array $expected
-     * @dataProvider metricsDataProvider
-     * @throws ReflectionException
+     * @param array<mixed> $expected
      */
-    public function testAnalyzePass(string $metricKey, $input, array $expected)
+    #[DataProvider('metricsDataProvider')]
+    public function testAnalyzePass(string $metricKey, mixed $input, array $expected): void
     {
         $metric = MetricFactory::get($metricKey, $input);
-        $this->assertInstanceOf($expected['class'], $metric);
+
+        $expectedClass = $expected['class'] ?? null;
+        self::assertIsString($expectedClass);
+        self::assertTrue(class_exists($expectedClass));
+        self::assertInstanceOf($expectedClass, $metric);
+
         $analysis = $metric->analyze();
-        if (isset($expected['value'])) {
-            $this->assertSame($expected['value'], $metric->value);
+        if (array_key_exists('value', $expected)) {
+            self::assertSame($expected['value'], $metric->value);
         }
-        $this->assertEquals($expected['impact'], $metric->impact);
-        $this->assertContains($expected['analysis'], $analysis);
-        $this->assertNotEquals($metric->description, $this->translator->trans($metric->description));
-        $this->assertNotEquals($analysis, $this->translator->trans($analysis));
+        $expectedImpact = $expected['impact'] ?? null;
+        self::assertIsInt($expectedImpact);
+        self::assertSame($expectedImpact, $metric->impact);
+        $expectedAnalysis = $expected['analysis'] ?? null;
+        self::assertIsString($expectedAnalysis);
+        self::assertStringContainsString($expectedAnalysis, $analysis);
+
+        self::assertNotSame($metric->description, $this->translator->trans($metric->description));
+        self::assertNotSame($analysis, $this->translator->trans($analysis));
     }
 
-    public function metricsDataProvider()
+    /**
+     * @return array<int, array{string, mixed, array<mixed>}>
+     */
+    public static function metricsDataProvider(): array
     {
-        return array_merge(
-            require_once 'metricsTestData/file.php',
-            require_once 'metricsTestData/keywords.php',
-            require_once 'metricsTestData/page.php',
-            require_once 'metricsTestData/pageHeaders.php',
-            require_once 'metricsTestData/pageMeta.php'
-        );
+        $data = [];
+        foreach (['file', 'keywords', 'page', 'pageHeaders', 'pageMeta'] as $file) {
+            $fileData = require __DIR__ . '/metricsTestData/' . $file . '.php';
+            if (!is_array($fileData)) {
+                continue;
+            }
+            foreach ($fileData as $row) {
+                if (is_array($row) && isset($row[0], $row[2]) && is_string($row[0]) && is_array($row[2])) {
+                    $data[] = [$row[0], $row[1] ?? null, $row[2]];
+                }
+            }
+        }
+        return $data;
     }
 }

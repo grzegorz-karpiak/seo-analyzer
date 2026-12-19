@@ -1,35 +1,33 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\Metric\Page;
 
 use SeoAnalyzer\Metric\AbstractMetric;
 
 class LoadTimeMetric extends AbstractMetric
 {
-    public $description = 'Time used to load the page [sec.]';
+    public string $description = 'Time used to load the page [sec.]';
 
     /**
      * @inheritdoc
      */
     public function analyze(): string
     {
-        if ($this->value === false) {
+        if (!is_numeric($this->value)) {
             return 'The page load time could not be measured';
         }
-        $this->value = round($this->value, 2);
-        switch (true) {
-            case ($this->value > 3):
-                $this->impact = 8;
-                $message = 'The site takes very long to load. You should definitely consider rebuilding the page and/or change the hosting provider';
-                break;
-            case ($this->value > 1):
-                $this->impact = 2;
-                $message = 'You should optimise your site for faster loading, as this could have strong impact on SEO';
-                break;
-            default:
-                $message = 'The site loads very fast';
-                break;
+        $loadTime = round((float) $this->value, 2);
+        $this->value = $loadTime;
+        if ($loadTime > 3) {
+            $this->impact = 8;
+            return 'The site takes very long to load. You should definitely consider rebuilding the page and/or change the hosting provider';
         }
-        return $message;
+        if ($loadTime > 1) {
+            $this->impact = 2;
+            return 'You should optimise your site for faster loading, as this could have strong impact on SEO';
+        }
+        return 'The site loads very fast';
     }
 }

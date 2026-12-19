@@ -1,19 +1,25 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\HttpClient;
 
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\RedirectMiddleware;
 use Psr\Http\Message\ResponseInterface;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 
-class Client implements ClientInterface
+class Client implements ClientInterface, RedirectHistoryAwareInterface
 {
-    protected $options = [
+    private const USER_AGENT = 'grgk-seo-analyzer/2.0';
+
+    private const DEFAULT_OPTIONS = [
         'allow_redirects' => ['track_redirects' => true],
         'headers' => [
-            'User-Agent' => 'grgk-seo-analyzer/1.0'
-        ]
+            'User-Agent' => self::USER_AGENT
+        ],
+        'timeout' => 10
     ];
 
     /**
@@ -21,13 +27,18 @@ class Client implements ClientInterface
      */
     public function get(string $url, array $options = []): ResponseInterface
     {
-        if (empty($options)) {
-            $options = $this->options;
-        }
         try {
-            return (new GuzzleClient(['verify' => false]))->request('GET', $url, $options);
+            return (new GuzzleClient())->request('GET', $url, $options + self::DEFAULT_OPTIONS);
         } catch (GuzzleException $e) {
-            throw new HttpException('Error getting url: ' . $e->getMessage(), $e->getCode(), $e);
+            throw new HttpException('Error getting url: ' . $e->getMessage(), (int) $e->getCode(), $e);
         }
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function getRedirectHistory(ResponseInterface $response): array
+    {
+        return $response->getHeader(RedirectMiddleware::HISTORY_HEADER);
     }
 }

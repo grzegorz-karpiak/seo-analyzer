@@ -1,27 +1,32 @@
 <?php
+
+declare(strict_types=1);
+
 namespace Tests\TestCase\Metric\Page\Content;
 
-use ReflectionException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use SeoAnalyzer\Metric\Page\Content\SizeMetric;
 use Tests\TestCase;
 
-class SizeMetricTest extends TestCase
+final class SizeMetricTest extends TestCase
 {
     /**
-     * @param $value
-     * @param array $expected
-     * @throws ReflectionException
-     * @dataProvider metricsDataProvider
+     * @param array{message: string, impact: int} $expected
      */
-    public function testAnalyzePass($value, array $expected)
+    #[DataProvider('metricsDataProvider')]
+    public function testAnalyzePass(mixed $value, array $expected): void
     {
         $metric = new SizeMetric($value);
         $message = $metric->analyze();
-        $this->assertContains($expected['message'], $message);
-        $this->assertEquals($metric->impact, $expected['impact']);
+
+        self::assertStringContainsString($expected['message'], $message);
+        self::assertSame($expected['impact'], $metric->impact);
     }
 
-    public function metricsDataProvider()
+    /**
+     * @return array<int, array{0: mixed, 1: array{message: string, impact: int}}>
+     */
+    public static function metricsDataProvider(): array
     {
         return [
             [false, ['message' => 'Can not read your page content', 'impact' => 10]],

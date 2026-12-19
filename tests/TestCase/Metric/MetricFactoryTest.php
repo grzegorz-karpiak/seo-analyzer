@@ -1,30 +1,35 @@
 <?php
+
+declare(strict_types=1);
+
 namespace Tests\TestCase\Metric;
 
 use ReflectionException;
 use SeoAnalyzer\Metric\MetricFactory;
 use SeoAnalyzer\Metric\Page\Content\SizeMetric;
 use Tests\TestCase;
-use Tests\TestCase\Metric\Mock\MissingNameTestMetric;
 
-class MetricFactoryTest extends TestCase
+final class MetricFactoryTest extends TestCase
 {
-    /**
-     * @throws ReflectionException
-     */
-    public function testGetPass()
+    public function testGetPass(): void
     {
         $metric = MetricFactory::get('page.content.size', 4076);
-        $this->assertInstanceOf(SizeMetric::class, $metric);
-        $this->assertEquals('The size of the page', $metric->description);
-        $this->assertEquals(4076, $metric->value);
+
+        self::assertInstanceOf(SizeMetric::class, $metric);
+        self::assertSame('The size of the page', $metric->description);
+        self::assertSame(4076, $metric->value);
     }
 
-    /**
-     * @expectedException ReflectionException
-     */
-    public function testGetFailOnNotExistingClass()
+    public function testGetPassWithUppercaseKey(): void
     {
+        $metric = MetricFactory::get('page.SSL', true);
+
+        self::assertInstanceOf(\SeoAnalyzer\Metric\Page\SSLMetric::class, $metric);
+    }
+
+    public function testGetFailOnNotExistingClass(): void
+    {
+        $this->expectException(ReflectionException::class);
         MetricFactory::get('page.not_existing', 4076);
     }
 }

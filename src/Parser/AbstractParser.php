@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\Parser;
 
 use DOMDocument;
@@ -11,15 +13,15 @@ abstract class AbstractParser implements ParserInterface
     /**
      * @var DOMDocument Dom representation of HTML document
      */
-    protected $dom;
+    protected DOMDocument $dom;
 
     /**
-     * @param string $html Html document to parse.
+     * @param string|null $html Html document to parse.
      */
     public function __construct(string $html = null)
     {
         $this->dom = new DOMDocument();
-        if (!empty($html)) {
+        if ($html !== null && $html !== '') {
             $this->setContent($html);
         }
     }
@@ -27,26 +29,26 @@ abstract class AbstractParser implements ParserInterface
     /**
      * @inheritDoc
      */
-    public function setContent($html): void
+    public function setContent(string $html): void
     {
         $internalErrors = libxml_use_internal_errors(true);
-        $this->dom->loadHTML($html, LIBXML_NOWARNING);
+        $this->dom->loadHTML($html, LIBXML_NOWARNING | LIBXML_NONET);
         libxml_use_internal_errors($internalErrors);
     }
 
     /**
-     * Removes specified tags with it's content from DOM.
+     * Removes specified tags with its content from DOM.
      *
      * @param string $tag
      */
-    protected function removeTags(string $tag)
+    protected function removeTags(string $tag): void
     {
         $tagsToRemove = [];
         foreach ($this->getDomElements($tag) as $tag) {
             $tagsToRemove[] = $tag;
         }
         foreach ($tagsToRemove as $item) {
-            $item->parentNode->removeChild($item);
+            $item->parentNode?->removeChild($item);
         }
     }
 
@@ -54,7 +56,7 @@ abstract class AbstractParser implements ParserInterface
      * Returns DOM elements by tag name.
      *
      * @param string $name
-     * @return DOMNodeList|DOMElement[]
+     * @return DOMNodeList<DOMElement>
      */
     protected function getDomElements(string $name): DOMNodeList
     {

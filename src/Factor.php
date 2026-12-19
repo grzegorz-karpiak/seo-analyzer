@@ -1,52 +1,55 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer;
 
 class Factor
 {
-    const PAGE = 'page';
-    const PARSED = 'parsed';
-    const PATH = 'path';
-    const HOST = 'host';
-    const LENGTH = 'length';
-    const SSL = 'SSL';
-    const LOAD_TIME = 'loadTime';
-    const REDIRECT = 'redirect';
-    const HEADERS = 'headers';
-    const TEXT = 'text';
-    const ALTS = 'alts';
-    const HTML = 'html';
-    const SIZE = 'size';
-    const RATIO = 'ratio';
-    const DESCRIPTION = 'description';
+    public const PAGE = 'page';
+    public const PARSED = 'parsed';
+    public const PATH = 'path';
+    public const HOST = 'host';
+    public const LENGTH = 'length';
+    public const SSL = 'SSL';
+    public const LOAD_TIME = 'loadTime';
+    public const REDIRECT = 'redirect';
+    public const HEADERS = 'headers';
+    public const TEXT = 'text';
+    public const ALTS = 'alts';
+    public const HTML = 'html';
+    public const SIZE = 'size';
+    public const RATIO = 'ratio';
+    public const DESCRIPTION = 'description';
 
-    const URL = 'url';
-    const URL_PARSED = self::URL . '.' . self::PARSED;
-    const URL_PARSED_PATH = self::URL . '.' . self::PARSED . '.' . self::PATH;
-    const URL_PARSED_HOST = self::URL . '.' . self::PARSED . '.' . self::HOST;
-    const URL_LENGTH = self::URL . '.' . self::LENGTH;
+    public const URL = 'url';
+    public const URL_PARSED = self::URL . '.' . self::PARSED;
+    public const URL_PARSED_SCHEME = self::URL . '.' . self::PARSED . '.scheme';
+    public const URL_PARSED_PATH = self::URL . '.' . self::PARSED . '.' . self::PATH;
+    public const URL_PARSED_HOST = self::URL . '.' . self::PARSED . '.' . self::HOST;
+    public const URL_LENGTH = self::URL . '.' . self::LENGTH;
 
-    const META = 'meta';
-    const TITLE = 'title';
-    const META_META = self::META . '.' . self::META;
-    const META_TITLE = self::META . '.' . self::TITLE;
-    const META_DESCRIPTION = self::META . '.' . self::DESCRIPTION;
+    public const META = 'meta';
+    public const TITLE = 'title';
+    public const META_META = self::META . '.' . self::META;
+    public const META_TITLE = self::META . '.' . self::TITLE;
+    public const META_DESCRIPTION = self::META . '.' . self::DESCRIPTION;
 
-    const CONTENT = 'content';
-    const CONTENT_HTML = self::CONTENT . '.' . self::HTML;
-    const CONTENT_SIZE = self::CONTENT . '.' . self::SIZE;
-    const CONTENT_RATIO = self::CONTENT . '.' . self::RATIO;
+    public const CONTENT = 'content';
+    public const CONTENT_HTML = self::CONTENT . '.' . self::HTML;
+    public const CONTENT_SIZE = self::CONTENT . '.' . self::SIZE;
+    public const CONTENT_RATIO = self::CONTENT . '.' . self::RATIO;
 
-    const DENSITY = 'density';
-    const DENSITY_PAGE = self::DENSITY . '.' . self::PAGE;
-    const DENSITY_HEADERS = self::DENSITY . '.' . self::HEADERS;
+    public const DENSITY = 'density';
+    public const DENSITY_PAGE = self::DENSITY . '.' . self::PAGE;
+    public const DENSITY_HEADERS = self::DENSITY . '.' . self::HEADERS;
 
-    const KEYWORD = 'keyword';
-    const KEYWORDS = 'keywords';
-    const KEYWORD_URL = self::KEYWORD . '.' . self::URL;
-    const KEYWORD_PATH = self::KEYWORD . '.' . self::PATH;
-    const KEYWORD_TITLE = self::KEYWORD . '.' . self::TITLE;
-    const KEYWORD_DESCRIPTION = self::KEYWORD . '.' . self::DESCRIPTION;
-    const KEYWORD_HEADERS = self::KEYWORD . '.' . self::HEADERS;
-    const KEYWORD_DENSITY = self::KEYWORD . '.' . self::DENSITY;
+    public const KEYWORD = 'keyword';
+    public const KEYWORDS = 'keywords';
+    public const KEYWORD_URL = self::KEYWORD . '.' . self::URL;
+    public const KEYWORD_PATH = self::KEYWORD . '.' . self::PATH;
+    public const KEYWORD_TITLE = self::KEYWORD . '.' . self::TITLE;
+    public const KEYWORD_DESCRIPTION = self::KEYWORD . '.' . self::DESCRIPTION;
+    public const KEYWORD_HEADERS = self::KEYWORD . '.' . self::HEADERS;
+    public const KEYWORD_DENSITY = self::KEYWORD . '.' . self::DENSITY;
 }

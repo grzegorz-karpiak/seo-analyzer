@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\Parser;
 
 interface ParserInterface
@@ -7,21 +9,21 @@ interface ParserInterface
     /**
      * Sets html doc content to be parsed.
      *
-     * @param $html
+     * @param string $html
      */
-    public function setContent($html): void;
+    public function setContent(string $html): void;
 
     /**
      * Returns document meta headers content.
      *
-     * @return array
+     * @return array<string, string>
      */
     public function getMeta(): array;
 
     /**
      * Returns document headers content.
      *
-     * @return array
+     * @return array<string, list<string>>
      */
     public function getHeaders(): array;
 
@@ -35,7 +37,10 @@ interface ParserInterface
     /**
      * Returns alt attributes of img tags.
      *
-     * @return array
+     * Implementations may return extended data, e.g. a list of arrays
+     * with the alt text and the image source.
+     *
+     * @return array<mixed>
      */
     public function getAlts(): array;
 

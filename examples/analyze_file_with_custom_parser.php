@@ -1,29 +1,24 @@
 <?php
+
+declare(strict_types=1);
 /**
  * File analyze example
  *
- * Executes file seo analyze on local html file using custom parser.
+ * Executes file seo analyze on local html file using a custom parser.
  */
 
 require_once(__DIR__ . '/../vendor/autoload.php');
 
 use SeoAnalyzer\Analyzer;
+use SeoAnalyzer\Examples\CustomParser;
 use SeoAnalyzer\Factor;
-use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\Page;
-use SeoAnalyzer\Parser\ExampleCustomParser;
 
-try {
-    $page = new Page('https://www.msn.com/pl-pl');
-    $parser = new ExampleCustomParser();
-    $page->parser = $parser;
-    $analyzer = new Analyzer($page);
-    $analyzer->metrics = $page->setMetrics([Factor::ALTS]);
-    $results = $analyzer->analyze();
-} catch (HttpException $e) {
-    echo "Error loading page: " . $e->getMessage();
-} catch (ReflectionException $e) {
-    echo "Error loading metric file: " . $e->getMessage();
-}
+$page = new Page();
+$page->content = (string) file_get_contents(__DIR__ . '/data/example.html');
+$page->parser = new CustomParser();
 
-print_r($results);
+$analyzer = new Analyzer($page);
+$analyzer->metrics = $page->setMetrics([Factor::ALTS]);
+
+print_r($analyzer->analyze());

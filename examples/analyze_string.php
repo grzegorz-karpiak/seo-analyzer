@@ -1,19 +1,18 @@
 <?php
+
 /**
  * HTML string analyze example
  *
- * Executes file seo analyze on local html file.
+ * Executes seo analyze on an HTML string.
  */
 
-require_once(__DIR__ . '/../vendor/autoload.php');
+declare(strict_types=1);
+
+require_once __DIR__ . '/../vendor/autoload.php';
 
 use SeoAnalyzer\Analyzer;
 
-try {
-    $htmlString = file_get_contents(__DIR__ . '/data/example.html');
-    $results = (new Analyzer())->analyzeHtml($htmlString);
-} catch (ReflectionException $e) {
-    echo "Error loading metric file: " . $e->getMessage();
-}
+$htmlString = file_get_contents(__DIR__ . '/data/example.html');
+$results = (new Analyzer())->analyzeHtml((string) $htmlString);
 
 print_r($results);

@@ -1,13 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 use SeoAnalyzer\Factor;
-use SeoAnalyzer\HttpClient\Client;
-use SeoAnalyzer\Parser\Parser;
 
 return [
     'locale' => 'en_GB',
-    'client' => new Client(),
-    'parser' => new Parser(),
     'factors' => [
         Factor::SSL,
         Factor::REDIRECT,

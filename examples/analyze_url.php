@@ -1,21 +1,22 @@
 <?php
+
 /**
  * URL analyze example
  *
- * Executes full seo analyze of web page on specified URL
+ * Executes full seo analyze of web page on specified URL.
  */
 
-require_once(__DIR__ . '/../vendor/autoload.php');
+declare(strict_types=1);
+
+require_once __DIR__ . '/../vendor/autoload.php';
 
 use SeoAnalyzer\Analyzer;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 
 try {
-    $results = (new Analyzer())->analyzeUrl('http://www.msn.com/en-us');
+    $results = (new Analyzer())->analyzeUrl('https://example.com');
 } catch (HttpException $e) {
-    echo "Error loading page: " . $e->getMessage();
-} catch (ReflectionException $e) {
-    echo "Error loading metric file: " . $e->getMessage();
+    echo 'Error loading page: ' . $e->getMessage() . PHP_EOL;
 }
 
-print_r($results);
+print_r($results ?? []);

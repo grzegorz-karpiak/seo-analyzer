@@ -1,14 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\Metric\Page;
 
 use SeoAnalyzer\Metric\AbstractMetric;
 
 class HeadersMetric extends AbstractMetric
 {
-    public $description = 'Html headers metric';
+    public string $description = 'Html headers metric';
 
-    protected $results = [
+    protected array $results = [
         'no_headers' => [
             self::IMPACT => 7,
             self::MESSAGE => 'Looks the site has no headers at all.' .
@@ -44,7 +46,7 @@ class HeadersMetric extends AbstractMetric
         ]
     ];
 
-    public function __construct($inputData)
+    public function __construct(mixed $inputData)
     {
         parent::__construct($inputData);
         $this->setUpResultsConditions();
@@ -60,26 +62,38 @@ class HeadersMetric extends AbstractMetric
 
     /**
      * @inheritDoc
+     * @param array<string, mixed> $conditions
      */
     protected function setUpResultsConditions(array $conditions = []): bool
     {
+        $value = is_array($this->value) ? $this->value : [];
+        $h1 = $this->headerList($value['h1'] ?? null);
+        $h2 = $this->headerList($value['h2'] ?? null);
+        $h3 = $this->headerList($value['h3'] ?? null);
         $conditions = [
-            'no_headers' => empty($this->value)
+            'no_headers' => $value === [],
+            'no_H1' => $h1 === [] || $h1[0] === '',
+            'no_H2' => $h2 === [] || $h2[0] === '',
+            'too_many_H2' => count($h2) > 5,
+            'no_H3' => $h3 === [] || $h3[0] === '',
+            'multi_H1' => count($h1) > 1,
+            'too_long_H1' => $h1 !== [] && mb_strlen($h1[0]) > 35,
         ];
-        if (!empty($this->value)) {
-            $conditions = array_merge($conditions, [
-                'no_H1' => empty($this->value['h1']) || empty($this->value['h1'][0]),
-                'no_H2' => empty($this->value['h2']) || empty($this->value['h2'][0]),
-                'too_many_H2' => !empty($this->value['h2']) && count($this->value['h2']) > 5,
-                'no_H3' => empty($this->value['h3']) || empty($this->value['h3'][0])
-            ]);
-            if (!empty($this->value['h1'])) {
-                $conditions = array_merge($conditions, [
-                    'multi_H1' => count($this->value['h1']) > 1,
-                    'too_long_H1' => strlen($this->value['h1'][0]) > 35
-                ]);
-            }
-        }
         return parent::setUpResultsConditions($conditions);
+    }
+
+    /**
+     * @param mixed $headers
+     * @return list<string>
+     */
+    private function headerList(mixed $headers): array
+    {
+        if (!is_array($headers)) {
+            return [];
+        }
+        return array_values(array_map(
+            static fn (mixed $header): string => is_scalar($header) ? (string) $header : '',
+            $headers
+        ));
     }
 }

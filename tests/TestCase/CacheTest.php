@@ -1,60 +1,56 @@
 <?php
+
+declare(strict_types=1);
+
 namespace Tests\TestCase;
 
-use Tests\TestCase;
 use SeoAnalyzer\Cache;
-use Symfony\Component\Cache\Exception\InvalidArgumentException;
+use Tests\TestCase;
+use Tests\TestCase\Metric\Mock\TestCacheAdapter;
 
-class CacheTest extends TestCase
+final class CacheTest extends TestCase
 {
-    public function testRememberPass()
+    public function testRememberPass(): void
     {
         $cache = new Cache();
-        $cache->adapter->delete('testCacheKey');
-        $value = $cache->remember('testCacheKey', function () {
-            return 'initialValue';
-        });
-        $this->assertEquals('initialValue', $value);
-        $valueCached = $cache->remember('testCacheKey', function () {
-            return 'newValue';
-        });
-        $this->assertEquals('initialValue', $valueCached);
-        $cache->adapter->delete('testCacheKey');
-        $valueRefreshed = $cache->remember('testCacheKey', function () {
-            return 'newValueOneMoreTime';
-        });
-        $this->assertEquals('newValueOneMoreTime', $valueRefreshed);
+        $cache->clear();
+
+        $value = $cache->remember('testCacheKey', static fn (): string => 'initialValue');
+        self::assertSame('initialValue', $value);
+
+        $valueCached = $cache->remember('testCacheKey', static fn (): string => 'newValue');
+        self::assertSame('initialValue', $valueCached);
+
+        $cache->clear();
+        $valueRefreshed = $cache->remember('testCacheKey', static fn (): string => 'newValueOneMoreTime');
+        self::assertSame('newValueOneMoreTime', $valueRefreshed);
     }
 
-    public function testRememberPassOninvalidKey()
+    public function testRememberPassOnInvalidKey(): void
     {
         $cache = new Cache();
-        $value = $cache->remember('@', function () {
-            return 'someTestValue';
-        });
-        $this->assertEquals('someTestValue', $value);
-        $value = $cache->remember('@', function () {
-            return 'someNewTestValue';
-        });
-        $this->assertEquals('someNewTestValue', $value);
+
+        $value = $cache->remember('@', static fn (): string => 'someTestValue');
+        self::assertSame('someTestValue', $value);
+
+        $value = $cache->remember('@', static fn (): string => 'someNewTestValue');
+        self::assertSame('someNewTestValue', $value);
     }
 
-    public function testGetFailOnInvalidKey()
+    public function testGetFailOnInvalidKey(): void
     {
-        $cache = new Cache();
-        $this->assertFalse($cache->get('@'));
+        self::assertFalse((new Cache())->get('@'));
     }
 
-    public function testSetFailOnInvalidKey()
+    public function testSetFailOnInvalidKey(): void
     {
-        $cache = new Cache();
-        $this->assertFalse($cache->set('@', 'value'));
+        self::assertFalse((new Cache())->set('@', 'value'));
     }
 
-    public function testGetFailOnInvalidArgumentExceptionFromAdapter()
+    public function testGetFailOnInvalidArgumentExceptionFromAdapter(): void
     {
-        $cache = new Cache(TestCase\Metric\Mock\TestCacheAdapter::class);
+        $cache = new Cache(new TestCacheAdapter());
         $cache->set('test', 'test');
-        $this->assertFalse($cache->get('test'));
+        self::assertFalse($cache->get('test'));
     }
 }

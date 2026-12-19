@@ -1,14 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\Metric\Page\Content;
 
 use SeoAnalyzer\Metric\AbstractMetric;
 
 class SizeMetric extends AbstractMetric
 {
-    public $description = 'The size of the page';
+    public string $description = 'The size of the page';
 
-    protected $results = [
+    protected array $results = [
         'read_error' => [
             self::IMPACT => 10,
             self::MESSAGE => 'Can not read your page content'
@@ -27,14 +29,14 @@ class SizeMetric extends AbstractMetric
         ],
     ];
 
-    public function __construct($inputData)
+    public function __construct(mixed $inputData)
     {
         parent::__construct($inputData);
         $conditions = [
             'read_error' => $this->value === false,
             'empty_content' => $this->value === 0,
-            'very_big' => $this->value > 80000,
-            'too_big' => $this->value > 30000,
+            'very_big' => is_numeric($this->value) && (float) $this->value > 80000,
+            'too_big' => is_numeric($this->value) && (float) $this->value > 30000,
         ];
         $this->setUpResultsConditions($conditions);
     }

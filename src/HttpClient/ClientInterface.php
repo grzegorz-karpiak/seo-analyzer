@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\HttpClient;
 
 use Psr\Http\Message\ResponseInterface;
@@ -9,7 +11,11 @@ interface ClientInterface
 {
     /**
      * @param string $url
-     * @param array $options
+     * @param array{
+     *     headers?: array<string, string>,
+     *     timeout?: float|int,
+     *     allow_redirects?: bool|array{track_redirects?: bool, max?: int, strict?: bool}
+     * } $options Request options, overriding the defaults.
      * @return ResponseInterface
      * @throws HttpException
      */
