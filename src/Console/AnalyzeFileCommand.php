@@ -25,7 +25,7 @@ final class AnalyzeFileCommand extends AbstractAnalyzeCommand
     protected function configure(): void
     {
         $this->addArgument('file', InputArgument::REQUIRED, 'Path to the HTML file to analyze');
-        $this->addCommonOptions();
+        $this->addCommonOptions(false);
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int

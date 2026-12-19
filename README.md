@@ -15,7 +15,7 @@ Works as a library and as a CLI tool.
 ## Requirements
 
 - PHP 8.2 or higher
-- `ext-dom`, `ext-libxml`
+- `ext-dom`, `ext-libxml`, `ext-mbstring`
 
 ## Installation
 
@@ -79,27 +79,32 @@ vendor/bin/seo-analyzer analyze https://example.com --fail-on-impact=5
 vendor/bin/seo-analyzer analyze-file examples/data/example.html
 ```
 
-Available options: `--keyword/-k`, `--locale/-l`, `--format/-f` (`table` or `json`),
-`--fail-on-impact`.
+Available options: `--locale/-l`, `--format/-f` (`table` or `json`),
+`--fail-on-impact`, and `--keyword/-k` for the `analyze` command.
 
 ## Available metrics
 
-| Metric key       | Description                                              |
-|------------------|----------------------------------------------------------|
-| `SSL`            | Checks for SSL encryption                                |
-| `redirect`       | Checks URL for redirects                                 |
-| `content.size`   | Analyzes page size                                       |
-| `loadTime`       | Analyzes page load time                                  |
-| `url.length`     | Analyzes URL length                                      |
-| `meta`           | Analyzes page meta tags                                  |
-| `headers`        | Analyzes page HTML headers                               |
-| `keywordDensity` | Analyzes keyword density in page content                 |
-| `headersKeywordDensity` | Analyzes keyword density in HTML headers of the page |
-| `alts`           | Analyzes image alt attributes                            |
-| `keyword`        | Checks the keyword in URL, path, title and description    |
-| `keyword.headers`| Checks the keyword in HTML headers                       |
-| `file.robots`    | Analyzes the `robots.txt` file                            |
-| `file.sitemap`   | Analyzes the `sitemap.xml` file                          |
+Results are keyed by metric name. With the default configuration:
+
+| Metric name | Description |
+|-------------|-------------|
+| `PageSSL` | Checks for SSL encryption |
+| `PageRedirect` | Checks URL for redirects |
+| `PageContentSize` | Analyzes page size |
+| `PageContentRatio` | Analyzes the text-to-code ratio |
+| `PageLoadTime` | Analyzes page load time |
+| `PageUrlLength` | Analyzes URL length |
+| `PageMeta` | Analyzes page meta tags |
+| `PageHeaders` | Analyzes page HTML headers |
+| `PageKeywordDensity` | Analyzes keyword density in page content (only when a keyword is given) |
+| `PageHeadersKeywordDensity` | Analyzes keyword density in HTML headers of the page (only when a keyword is given) |
+| `PageAlts` | Analyzes image alt attributes |
+| `PageKeywordHeaders` | Checks the keyword in HTML headers (only when a keyword is given) |
+| `KeywordURL`, `KeywordUrlPath`, `KeywordTitle`, `KeywordDescription` | Checks the keyword in URL, path, title and description (only when a keyword is given) |
+| `FileRobots` | Analyzes the `robots.txt` file |
+| `FileSitemap` | Analyzes the `sitemap.xml` file |
+
+When a keyword phrase is passed to `analyzeUrl()`, the content keyword-density metric is reported as `KeywordDensityKeyword`.
 
 You can run only selected metrics:
 
@@ -117,12 +122,14 @@ $results = $analyzer->analyze();
 ## Configuration
 
 - **Custom stop words** for keyword density: `$page->stopWords = ['word1', 'word2'];`
-- **Custom parser**: implement `SeoAnalyzer\Parser\ParserInterface` and pass it to `Page`
-  (see `examples/CustomParser.php`).
+- **Custom parser**: extend `SeoAnalyzer\Parser\Parser` or implement
+  `SeoAnalyzer\Parser\ParserInterface`, then assign it to `Page::$parser` or pass it
+  to the `Page` constructor (see `examples/CustomParser.php`).
 - **Custom HTTP client**: implement `SeoAnalyzer\HttpClient\ClientInterface` and pass it
   to `Analyzer` or `Page`.
 - **Cache directory**: set the `SEO_ANALYZER_CACHE_DIR` environment variable
-  (defaults to the system temp directory). The cache is PSR-16 based.
+  (defaults to the `seo-analyzer` subdirectory of the system temp directory).
+  The cache is PSR-16 based.
 
 ## Translations
 

@@ -58,8 +58,10 @@
   "minimum-stability": "stable",
   "prefer-stable": true,
   "require": {
+    "php": "^8.2",
     "ext-dom": "*",
     "ext-libxml": "*",
+    "ext-mbstring": "*",
     "guzzlehttp/guzzle": "^8.8",
     "psr/simple-cache": "^3.0",
     "symfony/cache": "^7.4",

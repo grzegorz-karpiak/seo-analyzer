@@ -16,10 +16,12 @@ abstract class AbstractAnalyzeCommand extends Command
     protected const FORMAT_TABLE = 'table';
     protected const FORMAT_JSON = 'json';
 
-    protected function addCommonOptions(): void
+    protected function addCommonOptions(bool $withKeyword = true): void
     {
+        if ($withKeyword) {
+            $this->addOption('keyword', 'k', InputOption::VALUE_REQUIRED, 'Keyword phrase to analyze');
+        }
         $this
-            ->addOption('keyword', 'k', InputOption::VALUE_REQUIRED, 'Keyword phrase to analyze')
             ->addOption('locale', 'l', InputOption::VALUE_REQUIRED, 'Messages locale, e.g. en_GB or pl_PL')
             ->addOption('format', 'f', InputOption::VALUE_REQUIRED, 'Output format: table or json', self::FORMAT_TABLE)
             ->addOption(
