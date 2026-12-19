@@ -50,7 +50,8 @@ final class ParserTest extends TestCase
     public function testGetTextPass(): void
     {
         $text = $this->parser->getText();
-        self::assertSame(3857, strlen($text));
+        self::assertSame(3849, strlen($text));
+        self::assertStringContainsString('results—often', $text);
         self::assertStringContainsString('Testing title Header tells about testing We like testing Search engine', $text);
         self::assertStringContainsString('SEO may target different kinds of search, including image search, video search', $text);
         self::assertStringContainsString('increase its relevance to specific keywords and to remove barriers', $text);
