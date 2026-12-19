@@ -1,101 +1,98 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer;
 
+use InvalidArgumentException;
+use Psr\Http\Message\ResponseInterface;
 use SeoAnalyzer\HttpClient\Client;
 use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
+use SeoAnalyzer\HttpClient\RedirectHistoryAwareInterface;
 use SeoAnalyzer\Metric\KeywordBasedMetricInterface;
 use SeoAnalyzer\Metric\MetricFactory;
-use ReflectionException;
 use SeoAnalyzer\Parser\Parser;
 use SeoAnalyzer\Parser\ParserInterface;
 
 class Page
 {
-    const LOCALE = 'locale';
-    const STOP_WORDS = 'stop_words';
-    const KEYWORD = 'keyword';
-    const IMPACT = 'impact';
-    const TEXT = 'text';
-    const HEADERS = 'headers';
+    public const LOCALE = 'locale';
+    public const STOP_WORDS = 'stop_words';
+    public const KEYWORD = 'keyword';
+    public const IMPACT = 'impact';
+    public const TEXT = 'text';
+    public const HEADERS = 'headers';
 
     /**
-     * @var string URL of web page
+     * @var string|null URL of web page
      */
-    public $url;
+    public ?string $url = null;
 
     /**
-     * @var array Configuration
+     * @var array<string, mixed> Configuration
      */
-    public $config;
+    public array $config = [];
 
     /**
      * @var string Page locale
      */
-    public $locale = 'en_GB';
+    public string $locale = 'en_GB';
 
     /**
-     * @var string Keyword to use in analyse
+     * @var string|null Keyword to use in analysis
      */
-    public $keyword;
+    public ?string $keyword = null;
 
     /**
-     * @var array Stop word used in keyword density analyse
+     * @var list<string> Stop words used in keyword density analysis
      */
-    public $stopWords = [];
+    public array $stopWords = [];
 
     /**
-     * @var string Web page content (html)
+     * @var string|null Web page content (html)
      */
-    public $content;
+    public ?string $content = null;
 
     /**
-     * @var array Web page factors values
+     * @var array<string, mixed> Web page factors values
      */
-    public $factors = [];
+    public array $factors = [];
 
-    /**
-     * @var ClientInterface
-     */
-    public $client;
+    public ClientInterface $client;
 
-    /**
-     * @var ParserInterface
-     */
-    public $parser;
+    public ParserInterface $parser;
+
+    private bool $parsed = false;
 
     /**
      * Page constructor.
      *
      * @param string|null $url
-     * @param string|array $config Due to the backwards compatibility: locale if string, config if array
+     * @param string|array<string, mixed>|null $config Due to backwards compatibility: locale if string, config if array
      * @param ClientInterface|null $client
      * @param ParserInterface|null $parser
      */
     public function __construct(
-        string $url = null,
-        $config = [],
-        ClientInterface $client = null,
-        ParserInterface $parser = null
+        ?string $url = null,
+        string|array|null $config = [],
+        ?ClientInterface $client = null,
+        ?ParserInterface $parser = null,
     ) {
         $this->client = $client ?? new Client();
         $this->parser = $parser ?? new Parser();
-        if (is_string($config)) { // Due to the backwards compatibility
+        if (is_string($config)) { // Due to backwards compatibility
             $config = [self::LOCALE => $config];
         }
-        if (is_null($config)) { // Due to the backwards compatibility
-            $config = [self::LOCALE => $this->locale];
-        }
-        $this->setConfig($config);
-        if (!empty($url)) {
+        $this->setConfig($config ?? []);
+        if ($url !== null && $url !== '') {
             $this->url = $this->setUpUrl($url);
             $this->getContent();
         }
     }
 
     /**
-     * Verifies URL and sets up some basic metrics.
+     * Verifies URL and sets up some basic factors.
      *
      * @param string $url
      * @return string URL
@@ -103,18 +100,22 @@ class Page
     protected function setUpUrl(string $url): string
     {
         $parsedUrl = parse_url($url);
-        if (empty($parsedUrl['scheme'])) {
+        if ($parsedUrl === false || !isset($parsedUrl['scheme'])) {
             $url = 'http://' . $url;
             $parsedUrl = parse_url($url);
         }
+        if ($parsedUrl === false || !isset($parsedUrl['host'])) {
+            throw new InvalidArgumentException(sprintf('Invalid URL: "%s".', $url));
+        }
         $this->setFactor(Factor::URL_PARSED, $parsedUrl);
 
-        if (strcmp($parsedUrl['scheme'], 'https') === 0) {
+        $scheme = $parsedUrl['scheme'] ?? 'http';
+        if (strcasecmp($scheme, 'https') === 0) {
             $this->setFactor(Factor::SSL, true);
         }
         $this->setFactor(
             Factor::URL_LENGTH,
-            strlen($this->getFactor(Factor::URL_PARSED_HOST) . $this->getFactor(Factor::URL_PARSED_PATH))
+            mb_strlen(($parsedUrl['host'] ?? '') . ($parsedUrl['path'] ?? ''))
         );
         return $url;
     }
@@ -122,29 +123,33 @@ class Page
     /**
      * Sets configuration.
      *
-     * @param array $config
+     * @param array<string, mixed> $config
      */
-    public function setConfig(array $config)
+    public function setConfig(array $config): void
     {
-        $this->config = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config/default.php';
-        foreach ($this->config as $configItemKey => $configItemValue) {
-            if (isset($config[$configItemKey])) {
+        $defaultConfig = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config/default.php';
+        $this->config = is_array($defaultConfig) ? $this->stringKeyed($defaultConfig) : [];
+        foreach ($config as $configItemKey => $configItemValue) {
+            if (is_string($configItemKey) && array_key_exists($configItemKey, $this->config)) {
                 $this->config[$configItemKey] = $configItemValue;
             }
         }
+        $locale = $this->config[self::LOCALE] ?? null;
+        if (is_string($locale)) {
+            $this->locale = $locale;
+        }
     }
 
-
     /**
-     * Downloads page content from URL specified and sets up some base metrics.
+     * Downloads page content from URL specified and sets up some base factors.
      */
-    public function getContent()
+    public function getContent(): void
     {
         $pageLoadFactors = $this->getPageLoadFactors();
         $this->setFactor(Factor::LOAD_TIME, $pageLoadFactors['time']);
         $this->content = $pageLoadFactors['content'];
         $this->setFactor(Factor::REDIRECT, $pageLoadFactors['redirect']);
-        if (empty($this->getFactor(Factor::SSL)) && $this->getSSLResponseCode() == 200) {
+        if ($this->getFactor(Factor::SSL) !== true && $this->getSSLResponseCode() === 200) {
             $this->setFactor(Factor::SSL, true);
         }
     }
@@ -153,25 +158,54 @@ class Page
      * Sets page load related factors.
      *
      * @param int $ttl Cache ttl in seconds.
-     * @return array
+     * @return array{content: string, time: float, redirect: string|null}
      */
     protected function getPageLoadFactors(int $ttl = 300): array
     {
+        if ($this->url === null || $this->url === '') {
+            throw new InvalidArgumentException('No URL to load.');
+        }
+        $url = $this->url;
         $cache = new Cache();
-        return $cache->remember('page_content_'. base64_encode($this->url), function () {
-            $starTime = microtime(true);
-            $response = $this->client->get($this->url);
-            $loadTime = number_format((microtime(true) - $starTime), 4);
-            $redirect = null;
-            if (!empty($redirects = $response->getHeader('X-Guzzle-Redirect-History'))) {
-                $redirect = end($redirects);
-            }
+        $factors = $cache->remember('page_content_' . sha1($url), function () use ($url): array {
+            $startTime = microtime(true);
+            $response = $this->client->get($url);
+            $loadTime = microtime(true) - $startTime;
+            $redirects = $this->getRedirectHistory($response);
+            $redirect = $redirects !== [] ? end($redirects) : null;
             return [
                 'content' => $response->getBody()->getContents(),
-                'time' => $loadTime,
-                'redirect' => $redirect
+                'time' => round($loadTime, 4),
+                'redirect' => is_string($redirect) ? $redirect : null
             ];
         }, $ttl);
+        if (!is_array($factors)) {
+            return ['content' => '', 'time' => 0.0, 'redirect' => null];
+        }
+        $content = $factors['content'] ?? '';
+        $time = $factors['time'] ?? 0.0;
+        $redirect = $factors['redirect'] ?? null;
+        return [
+            'content' => is_string($content) ? $content : '',
+            'time' => is_numeric($time) ? (float) $time : 0.0,
+            'redirect' => is_string($redirect) ? $redirect : null
+        ];
+    }
+
+    /**
+     * Returns the redirect history of a response.
+     *
+     * Falls back to the redirect header for clients not implementing RedirectHistoryAwareInterface.
+     *
+     * @param ResponseInterface $response
+     * @return string[]
+     */
+    private function getRedirectHistory(ResponseInterface $response): array
+    {
+        if ($this->client instanceof RedirectHistoryAwareInterface) {
+            return $this->client->getRedirectHistory($response);
+        }
+        return $response->getHeader('X-Guzzle-Redirect-History');
     }
 
     /**
@@ -180,31 +214,32 @@ class Page
      * @param int $ttl Cache ttl in seconds.
      * @return int|false Http code or false on failure.
      */
-    protected function getSSLResponseCode(int $ttl = 300)
+    protected function getSSLResponseCode(int $ttl = 300): int|false
     {
+        if ($this->url === null || $this->url === '') {
+            return false;
+        }
+        $httpsUrl = preg_replace('/^http:/i', 'https:', $this->url) ?? $this->url;
         $cache = new Cache();
-        return $cache->remember(
-            'https_response_code_' . base64_encode('https://' . $this->url),
-            function () {
-                try {
-                    return $this->client->get(str_replace('http://', 'https://', $this->url))->getStatusCode();
-                } catch (HttpException $e) {
-                    return false;
-                }
-            },
-            $ttl
-        );
+        $responseCode = $cache->remember('https_response_code_' . sha1($httpsUrl), function () use ($httpsUrl): int|false {
+            try {
+                return $this->client->get($httpsUrl)->getStatusCode();
+            } catch (HttpException) {
+                return false;
+            }
+        }, $ttl);
+        return is_int($responseCode) ? $responseCode : false;
     }
 
     /**
-     * Parses page's html content setting up related metrics.
+     * Parses page's html content setting up related factors.
      */
-    public function parse()
+    public function parse(): void
     {
-        if (empty($this->content)) {
+        if ($this->content === null || $this->content === '') {
             $this->getContent();
         }
-        $this->parser->setContent($this->content);
+        $this->parser->setContent((string) $this->content);
         $this->setFactors([
             Factor::META_META => $this->parser->getMeta(),
             Factor::HEADERS => $this->parser->getHeaders(),
@@ -212,40 +247,40 @@ class Page
             Factor::TEXT => $this->parser->getText(),
             Factor::ALTS => $this->parser->getAlts()
         ]);
+        $this->parsed = true;
     }
 
     /**
      * Returns page metrics.
      *
-     * @return array
-     * @throws ReflectionException
+     * @return array<string, \SeoAnalyzer\Metric\AbstractMetric>
      */
     public function getMetrics(): array
     {
         $this->initializeFactors();
-        return $this->setUpMetrics($this->config['factors']);
+        $factors = $this->config['factors'] ?? [];
+        return $this->setUpMetrics(is_array($factors) ? $factors : []);
     }
 
     /**
      * Sets up and returns page metrics based on configuration specified.
      *
-     * @param array $config
-     * @return array
-     * @throws ReflectionException
+     * @param array<int|string, mixed> $config
+     * @return array<string, \SeoAnalyzer\Metric\AbstractMetric>
      */
-    public function setMetrics(array $config)
+    public function setMetrics(array $config): array
     {
         $this->initializeFactors();
         return $this->setUpMetrics($config);
     }
 
-    private function initializeFactors()
+    private function initializeFactors(): void
     {
-        if (empty($this->dom)) {
+        if (!$this->parsed) {
             $this->parse();
         }
         $this->setUpContentFactors();
-        if (!empty($this->keyword)) {
+        if ($this->keyword !== null && $this->keyword !== '') {
             $this->setUpContentKeywordFactors($this->keyword);
         }
     }
@@ -253,17 +288,20 @@ class Page
     /**
      * Sets up page content related factors for page metrics.
      */
-    public function setUpContentFactors()
+    public function setUpContentFactors(): void
     {
+        $content = $this->content ?? '';
+        $textFactor = $this->getFactor(Factor::TEXT);
+        $text = is_string($textFactor) ? $textFactor : '';
         $this->setFactors([
-            Factor::CONTENT_HTML => $this->content,
-            Factor::CONTENT_SIZE => strlen($this->content),
+            Factor::CONTENT_HTML => $content,
+            Factor::CONTENT_SIZE => mb_strlen($content),
             Factor::CONTENT_RATIO => [
-                'content_size' => strlen(preg_replace('!\s+!', ' ', $this->getFactor(Factor::TEXT))),
-                'code_size' => strlen($this->content)
+                'content_size' => mb_strlen(preg_replace('!\s+!', ' ', $text) ?? ''),
+                'code_size' => mb_strlen($content)
             ],
             Factor::DENSITY_PAGE => [
-                self::TEXT => $this->getFactor(Factor::TEXT),
+                self::TEXT => $text,
                 self::LOCALE => $this->locale,
                 self::STOP_WORDS => $this->stopWords
             ],
@@ -280,7 +318,7 @@ class Page
      *
      * @param string $keyword
      */
-    public function setUpContentKeywordFactors(string $keyword)
+    public function setUpContentKeywordFactors(string $keyword): void
     {
         $this->setFactors([
             Factor::KEYWORD_URL => [
@@ -296,7 +334,7 @@ class Page
                 'type' => 'UrlPath'
             ],
             Factor::KEYWORD_TITLE => [
-                self::TEXT => $this->getFactor(Factor::TITLE),
+                self::TEXT => $this->getFactor(Factor::META_TITLE),
                 self::KEYWORD => $keyword,
                 self::IMPACT => 5,
                 'type' => 'Title'
@@ -307,7 +345,10 @@ class Page
                 self::IMPACT => 3,
                 'type' => 'Description'
             ],
-            Factor::KEYWORD_HEADERS => [self::HEADERS => $this->getFactor(Factor::HEADERS), self::KEYWORD => $keyword],
+            Factor::KEYWORD_HEADERS => [
+                self::HEADERS => $this->getFactor(Factor::HEADERS),
+                self::KEYWORD => $keyword
+            ],
             Factor::KEYWORD_DENSITY => [
                 self::TEXT => $this->getFactor(Factor::TEXT),
                 self::LOCALE => $this->locale,
@@ -320,22 +361,29 @@ class Page
     /**
      * Sets up page metrics.
      *
-     * @param array $config Metrics config
-     * @return array
-     * @throws ReflectionException
+     * @param array<int|string, mixed> $config Metrics config
+     * @return array<string, \SeoAnalyzer\Metric\AbstractMetric>
      */
-    public function setUpMetrics(array $config = [])
+    public function setUpMetrics(array $config = []): array
     {
         $metrics = [];
-        foreach ($config as $factor) {
-            $metric = $factor;
-            if (is_array($factor)) {
-                $metric = current($factor);
-                $factor = key($factor);
+        foreach ($config as $factorConfig) {
+            $factor = $factorConfig;
+            $metric = $factorConfig;
+            if (is_array($factorConfig)) {
+                $factor = key($factorConfig);
+                $metric = current($factorConfig);
+            }
+            if (!is_string($factor) || !is_string($metric)) {
+                continue;
             }
             $metricObject = MetricFactory::get('page.' . $metric, $this->getFactor($factor));
-            if (!$metricObject instanceof KeywordBasedMetricInterface || !empty($this->keyword)) {
-                $metrics['page_' . str_replace('.', '_', $metric)] = $metricObject;
+            if (!$metricObject instanceof KeywordBasedMetricInterface || ($this->keyword !== null && $this->keyword !== '')) {
+                $key = 'page_' . str_replace('.', '_', $metric);
+                if (isset($metrics[$key])) {
+                    $key .= '_' . str_replace('.', '_', $factor);
+                }
+                $metrics[$key] = $metricObject;
             }
         }
         return $metrics;
@@ -346,41 +394,77 @@ class Page
      *
      * @param string $name
      * @param mixed $value
-     * @return array
+     * @return array<string, mixed> Current factors
      */
-    public function setFactor(string $name, $value)
+    public function setFactor(string $name, mixed $value): array
     {
-        if (count(explode('.', $name)) > 1) {
+        if (str_contains($name, '.')) {
             $this->setArrayByDot($this->factors, $name, $value);
-        } else {
-            $this->factors[$name] = $value;
+            return $this->factors;
         }
+        $this->factors[$name] = $value;
         return $this->factors;
     }
 
     /**
      * Sets array values using string with dot notation.
      *
-     * @param array $array Array to be updated
+     * @param array<string, mixed> $array Array to be updated
      * @param string $path Dot notated string
      * @param mixed $val Value to be set in array
-     * @return array
      */
-    protected function setArrayByDot(array &$array, string $path, $val)
+    protected function setArrayByDot(array &$array, string $path, mixed $val): void
     {
-        $loc = &$array;
-        foreach (explode('.', $path) as $step) {
-            $loc = &$loc[$step];
+        $array = $this->setNestedValue($array, explode('.', $path), $val);
+    }
+
+    /**
+     * Recursively sets a nested array value.
+     *
+     * @param array<string, mixed> $array
+     * @param list<string> $keys
+     * @param mixed $value
+     * @return array<string, mixed>
+     */
+    private function setNestedValue(array $array, array $keys, mixed $value): array
+    {
+        $key = array_shift($keys);
+        if ($key === null) {
+            return $array;
         }
-        return $loc = $val;
+        if ($keys === []) {
+            $array[$key] = $value;
+            return $array;
+        }
+        $nested = $array[$key] ?? null;
+        $nested = is_array($nested) ? $this->stringKeyed($nested) : [];
+        $array[$key] = $this->setNestedValue($nested, $keys, $value);
+        return $array;
+    }
+
+    /**
+     * Keeps only string keyed entries of an array.
+     *
+     * @param array<mixed> $array
+     * @return array<string, mixed>
+     */
+    private function stringKeyed(array $array): array
+    {
+        $result = [];
+        foreach ($array as $key => $value) {
+            if (is_string($key)) {
+                $result[$key] = $value;
+            }
+        }
+        return $result;
     }
 
     /**
      * Sets multiple page factors values at once.
      *
-     * @param array $factors
+     * @param array<string, mixed> $factors
      */
-    public function setFactors(array $factors)
+    public function setFactors(array $factors): void
     {
         foreach ($factors as $factorName => $factorValue) {
             $this->setFactor($factorName, $factorValue);
@@ -388,34 +472,30 @@ class Page
     }
 
     /**
-     * Returns factor data collected by it's key name.
+     * Returns factor data collected by its key name.
      *
      * @param string $name
      * @return mixed
      */
-    public function getFactor($name)
+    public function getFactor(string $name): mixed
     {
-        if (strpos($name, '.') !== false) {
+        if (str_contains($name, '.')) {
             return $this->getNestedFactor($name);
         }
-        if (!empty($this->factors[$name])) {
-            return $this->factors[$name];
-        }
-        return false;
+        return $this->factors[$name] ?? false;
     }
 
     /**
-     * Returns factor data collected by it's key name.
+     * Returns nested factor data by its dot notated key name.
      *
      * @param string $name
      * @return mixed
      */
-    protected function getNestedFactor($name)
+    protected function getNestedFactor(string $name): mixed
     {
-        $keys = explode('.', $name);
         $value = $this->factors;
-        foreach ($keys as $innerKey) {
-            if (!array_key_exists($innerKey, $value)) {
+        foreach (explode('.', $name) as $innerKey) {
+            if (!is_array($value) || !array_key_exists($innerKey, $value)) {
                 return false;
             }
             $value = $value[$innerKey];

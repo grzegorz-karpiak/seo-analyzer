@@ -1,49 +1,49 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\Metric;
 
 use ReflectionClass;
-use ReflectionException;
 
 abstract class AbstractMetric implements MetricInterface
 {
-    const HEADERS = 'headers';
-    const DESCRIPTION = 'description';
-    const IMPACT = 'impact';
-    const MESSAGE = 'message';
+    public const HEADERS = 'headers';
+    public const DESCRIPTION = 'description';
+    public const IMPACT = 'impact';
+    public const MESSAGE = 'message';
 
     /**
-     * @var array Possible results configuration.
+     * @var array<string, array{condition?: mixed, impact?: int, message?: string}> Possible results configuration.
      */
-    protected $results = [];
+    protected array $results = [];
 
     /**
      * @var string Metric name
      */
-    public $name;
+    public string $name = '';
 
     /**
      * @var string Metric description
      */
-    public $description;
+    public string $description = '';
 
     /**
      * @var mixed Metric value
      */
-    public $value;
+    public mixed $value = null;
 
     /**
      * @var int Negative impact on SEO. Higher value then bigger negative impact.
      */
-    public $impact = 0;
+    public int $impact = 0;
 
     /**
      * @param mixed $inputData Input data to compute metric value
-     * @throws ReflectionException
      */
-    public function __construct($inputData)
+    public function __construct(mixed $inputData)
     {
-        if (empty($this->name)) {
+        if ($this->name === '') {
             $this->name = str_replace(['SeoAnalyzer\\', 'Metric', '\\'], '', (new ReflectionClass($this))->getName());
         }
         $this->value = $inputData;
@@ -52,13 +52,15 @@ abstract class AbstractMetric implements MetricInterface
     /**
      * Sets up the conditions for results configured.
      *
-     * @param array $conditions
+     * @param array<string, mixed> $conditions
      * @return bool
      */
     protected function setUpResultsConditions(array $conditions): bool
     {
         foreach ($conditions as $key => $condition) {
-            $this->results[$key]['condition'] = $condition;
+            if (is_string($key)) {
+                $this->results[$key]['condition'] = $condition;
+            }
         }
         return true;
     }
@@ -72,20 +74,19 @@ abstract class AbstractMetric implements MetricInterface
     protected function checkTheResults(string $defaultMessage): string
     {
         foreach ($this->results as $result) {
-            if ($this->isResultExpected($result['condition'])) {
-                $this->impact = $result['impact'];
-                return $result['message'];
+            if ($this->isResultExpected($result['condition'] ?? false)) {
+                $this->impact = $result['impact'] ?? 0;
+                return $result['message'] ?? $defaultMessage;
             }
         }
         return $defaultMessage;
     }
 
-    private function isResultExpected($condition)
+    private function isResultExpected(mixed $condition): bool
     {
         if (is_callable($condition)) {
-            return $condition($this->value);
-        } else {
-            return $condition;
+            return (bool) $condition($this->value);
         }
+        return (bool) $condition;
     }
 }

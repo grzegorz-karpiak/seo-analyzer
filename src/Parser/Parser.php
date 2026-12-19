@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\Parser;
 
 class Parser extends AbstractParser
 {
     /**
      * @inheritDoc
+     * @return array<string, string>
      */
     public function getMeta(): array
     {
@@ -18,13 +21,14 @@ class Parser extends AbstractParser
 
     /**
      * @inheritDoc
+     * @return array<string, list<string>>
      */
     public function getHeaders(): array
     {
         $headers = [];
-        for ($x=1; $x<=5; $x++) {
+        for ($x = 1; $x <= 5; $x++) {
             foreach ($this->getDomElements('h' . $x) as $item) {
-                $headers['h' . $x][] = trim($item->nodeValue);
+                $headers['h' . $x][] = trim($item->nodeValue ?? '');
             }
         }
         return $headers;
@@ -35,22 +39,19 @@ class Parser extends AbstractParser
      */
     public function getTitle(): string
     {
-        if ($this->getDomElements('title')->length > 0) {
-            return trim($this->getDomElements('title')->item(0)->nodeValue);
-        }
-        return '';
+        $title = $this->getDomElements('title')->item(0);
+        return $title !== null ? trim($title->nodeValue ?? '') : '';
     }
 
     /**
      * @inheritDoc
+     * @return list<string>
      */
     public function getAlts(): array
     {
         $alts = [];
-        if ($this->getDomElements('img')->length > 0) {
-            foreach ($this->getDomElements('img') as $img) {
-                $alts[] = trim($img->getAttribute('alt'));
-            }
+        foreach ($this->getDomElements('img') as $img) {
+            $alts[] = trim($img->getAttribute('alt'));
         }
         return $alts;
     }
@@ -62,7 +63,11 @@ class Parser extends AbstractParser
     {
         $this->removeTags('script');
         $this->removeTags('style');
-        $text = strip_tags($this->dom->saveHTML());
-        return preg_replace('!\s+!', ' ', strip_tags($text));
+        $html = $this->dom->saveHTML();
+        if ($html === false) {
+            return '';
+        }
+        $text = strip_tags($html);
+        return preg_replace('!\s+!', ' ', $text) ?? '';
     }
 }

@@ -1,82 +1,107 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer;
 
-use Symfony\Component\Cache\Exception\InvalidArgumentException;
-use Symfony\Component\Cache\Simple\AbstractCache;
-use Symfony\Component\Cache\Simple\FilesystemCache;
+use Psr\SimpleCache\CacheInterface;
+use Psr\SimpleCache\InvalidArgumentException;
+use Symfony\Component\Cache\Adapter\FilesystemAdapter;
+use Symfony\Component\Cache\Psr16Cache;
 
+/**
+ * Thin PSR-16 cache helper used internally by the analyzer.
+ */
 class Cache
 {
-    /**
-     * @var AbstractCache
-     */
-    public $adapter;
+    public const DEFAULT_NAMESPACE = 'seoanalyzer';
 
-    public function __construct(string $adapterClass = null, $ttl = 300)
+    private const DEFAULT_TTL = 300;
+
+    private CacheInterface $adapter;
+
+    /**
+     * @param CacheInterface|null $adapter Adapter to use, defaults to a filesystem cache.
+     * @param string $namespace Cache namespace, separated per project by default.
+     * @param string|null $directory Cache directory, defaults to $SEO_ANALYZER_CACHE_DIR or the system temp dir.
+     */
+    public function __construct(CacheInterface $adapter = null, string $namespace = self::DEFAULT_NAMESPACE, string $directory = null)
     {
-        if (empty($adapterClass)) {
-            $adapterClass = FilesystemCache::class;
+        if ($adapter !== null) {
+            $this->adapter = $adapter;
+            return;
         }
-        $this->adapter = new $adapterClass('seoanalyzer', $ttl);
+        if ($directory === null) {
+            $envDirectory = getenv('SEO_ANALYZER_CACHE_DIR');
+            $directory = is_string($envDirectory) && $envDirectory !== ''
+                ? $envDirectory
+                : sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'seo-analyzer';
+        }
+        $this->adapter = new Psr16Cache(new FilesystemAdapter($namespace, self::DEFAULT_TTL, $directory));
     }
 
     /**
+     * Returns cached value for given key, running (and caching) the callback on a miss.
+     *
      * @param string $key Cache key
-     * @param callable $callback Function that return data to be cached if cache empty
-     * @param int|null $ttl Cache time in seconds. If empty global Cache ttl is used.
+     * @param callable $callback Function returning the data to cache
+     * @param int|null $ttl Cache time in seconds. If empty the default ttl is used.
      * @return mixed
      */
-    public function remember(string $key, callable $callback, int $ttl = null)
+    public function remember(string $key, callable $callback, int $ttl = null): mixed
     {
-        $value = $this->get($key);
-        if (empty($value)) {
-            $value = $callback();
-            if ($value !== false) {
-                $this->set($key, $value, $ttl);
+        try {
+            if ($this->adapter->has($key)) {
+                return $this->adapter->get($key);
             }
+        } catch (InvalidArgumentException) {
+            // Invalid key: compute the value but do not try to cache it.
+            return $callback();
+        }
+        $value = $callback();
+        if ($value !== false) {
+            $this->set($key, $value, $ttl);
         }
         return $value;
     }
 
     /**
-     * Returns cached item or false it no cache found for that key.
+     * Returns cached item or false if there is no cache entry for that key.
      *
      * @param string $cacheKey
-     * @return bool|mixed
+     * @return mixed
      */
-    public function get(string $cacheKey)
+    public function get(string $cacheKey): mixed
     {
-        $value = false;
         try {
-            $hasKey = $this->adapter->has($cacheKey);
-        } catch (InvalidArgumentException $e) {
+            return $this->adapter->get($cacheKey, false);
+        } catch (InvalidArgumentException) {
             return false;
         }
-        if ($hasKey) {
-            try {
-                $value = $this->adapter->get($cacheKey);
-            } catch (\Psr\SimpleCache\InvalidArgumentException $e) {
-                return false;
-            }
-        }
-        return $value;
     }
 
     /**
      * Stores value in cache.
      *
      * @param string $cacheKey
-     * @param $value
-     * @param $ttl
+     * @param mixed $value
+     * @param int|null $ttl
      * @return bool
      */
-    public function set(string $cacheKey, $value, $ttl = null): bool
+    public function set(string $cacheKey, mixed $value, int $ttl = null): bool
     {
         try {
             return $this->adapter->set($cacheKey, $value, $ttl);
-        } catch (\Psr\SimpleCache\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException) {
             return false;
         }
+    }
+
+    /**
+     * Removes all entries from the cache.
+     */
+    public function clear(): void
+    {
+        $this->adapter->clear();
     }
 }

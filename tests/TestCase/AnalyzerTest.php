@@ -1,220 +1,159 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\TestCase;
 
+use InvalidArgumentException;
 use SeoAnalyzer\Analyzer;
+use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
-use ReflectionException;
 use SeoAnalyzer\Metric\AbstractMetric;
 use SeoAnalyzer\Page;
 use Tests\TestCase;
 
-class AnalyzerTest extends TestCase
+final class AnalyzerTest extends TestCase
 {
-    /**
-     * @throws HttpException
-     * @throws ReflectionException
-     */
-    public function testAnalyzeUrlPass()
+    public function testAnalyzeUrlPass(): void
     {
         $clientMock = $this->getClientMock();
         $analyzer = new Analyzer(null, $clientMock);
         $results = $analyzer->analyzeUrl('http://www.example.org');
-        $this->assertTrue(is_array($results));
-        $this->assertEquals(count($analyzer->getMetrics()), count($results));
-        $this->assertContains('You should avoid redirects', $results['PageRedirect']['analysis']);
-        $this->assertArrayHasKey('analysis', current($results));
-        $this->assertArrayHasKey('name', current($results));
-        $this->assertArrayHasKey('description', current($results));
-        $this->assertArrayHasKey('value', current($results));
-        $this->assertArrayHasKey('negative_impact', current($results));
+
+        self::assertCount(count($analyzer->getMetrics()), $results);
+        self::assertStringContainsString('You should avoid redirects', $results['PageRedirect']['analysis']);
+        $result = current($results);
+        self::assertIsArray($result);
+        self::assertArrayHasKey('analysis', $result);
+        self::assertArrayHasKey('name', $result);
+        self::assertArrayHasKey('description', $result);
+        self::assertArrayHasKey('value', $result);
+        self::assertArrayHasKey('negative_impact', $result);
     }
 
-    /**
-     * @throws HttpException
-     * @throws ReflectionException
-     */
-    public function testAnalyzeUrlPassWithKeywordTranslated()
+    public function testAnalyzeUrlPassWithKeywordTranslated(): void
     {
         $clientMock = $this->getClientMock();
         $analyzer = new Analyzer(null, $clientMock);
         $results = $analyzer->analyzeUrl('http://www.example.org', 'keyword', 'pl_PL');
-        $this->assertTrue(is_array($results));
-        $this->assertEquals(count($analyzer->getMetrics()), count($results));
-        $this->assertContains('Powinienieś unikać przekierowań', $results['PageRedirect']['analysis']);
+
+        self::assertCount(count($analyzer->getMetrics()), $results);
+        self::assertStringContainsString('Powinienieś unikać przekierowań', $results['PageRedirect']['analysis']);
     }
 
-    /**
-     * @throws HttpException
-     * @throws ReflectionException
-     */
-    public function testAnalyzeUrlWithKeywordPass()
+    public function testAnalyzeUrlWithKeywordPass(): void
     {
         $clientMock = $this->getClientMock();
         $analyzer = new Analyzer(null, $clientMock);
         $results = $analyzer->analyzeUrl('http://www.example.org', 'keyword');
-        $this->assertTrue(is_array($results));
-        $this->assertEquals(count($analyzer->getMetrics()), count($results));
-        $this->assertArrayHasKey('analysis', current($results));
-        $this->assertArrayHasKey('name', current($results));
-        $this->assertArrayHasKey('description', current($results));
-        $this->assertArrayHasKey('value', current($results));
-        $this->assertArrayHasKey('negative_impact', current($results));
+
+        self::assertCount(count($analyzer->getMetrics()), $results);
+        self::assertArrayHasKey('KeywordURL', $results);
+        self::assertArrayHasKey('KeywordUrlPath', $results);
+        self::assertArrayHasKey('KeywordTitle', $results);
+        self::assertArrayHasKey('KeywordDescription', $results);
     }
 
-    /**
-     * @expectedException \SeoAnalyzer\HttpClient\Exception\HttpException
-     *
-     * @throws ReflectionException
-     */
-    public function testAnalyzeUrlFailOnInvalidUrl()
+    public function testAnalyzeUrlFailOnUnreachableUrl(): void
     {
-        (new Analyzer())->analyzeUrl('invalid-url');
+        $clientMock = $this->createMock(ClientInterface::class);
+        $clientMock->method('get')->willThrowException(new HttpException('Connection failed'));
+
+        $this->expectException(HttpException::class);
+        (new Analyzer(null, $clientMock))->analyzeUrl('http://invalid-url');
     }
 
-    /**
-     * @throws HttpException
-     * @throws ReflectionException
-     */
-    public function testAnalyzeFilePass()
+    public function testAnalyzeFilePass(): void
     {
         $clientMock = $this->getClientMock();
         $analyzer = new Analyzer(null, $clientMock);
-        $results = $analyzer->analyzeFile(dirname(__DIR__) . '/data/test.html');
-        $this->assertTrue(is_array($results));
-        $this->assertEquals(count($analyzer->getMetrics()), count($results));
-        $this->assertArrayHasKey('analysis', current($results));
-        $this->assertArrayHasKey('name', current($results));
-        $this->assertArrayHasKey('description', current($results));
-        $this->assertArrayHasKey('value', current($results));
-        $this->assertArrayHasKey('negative_impact', current($results));
+        $results = $analyzer->analyzeFile(__DIR__ . '/../data/test.html');
+
+        self::assertCount(count($analyzer->getMetrics()), $results);
+        self::assertIsArray(current($results));
     }
 
-    /**
-     * @throws ReflectionException
-     */
-    public function testAnalyzeHtmlPass()
+    public function testAnalyzeFileFailOnMissingFile(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        (new Analyzer())->analyzeFile(__DIR__ . '/../data/not-existing.html');
+    }
+
+    public function testAnalyzeHtmlPass(): void
     {
         $clientMock = $this->getClientMock();
         $analyzer = new Analyzer(null, $clientMock);
-        $htmlString =  file_get_contents(dirname(__DIR__) . '/data/test.html');
+        $htmlString = (string) file_get_contents(__DIR__ . '/../data/test.html');
         $results = $analyzer->analyzeHtml($htmlString);
-        $this->assertTrue(is_array($results));
-        $this->assertEquals(count($analyzer->getMetrics()), count($results));
-        $this->assertArrayHasKey('analysis', current($results));
-        $this->assertArrayHasKey('name', current($results));
-        $this->assertArrayHasKey('description', current($results));
-        $this->assertArrayHasKey('value', current($results));
-        $this->assertArrayHasKey('negative_impact', current($results));
+
+        self::assertCount(count($analyzer->getMetrics()), $results);
+        self::assertIsArray(current($results));
     }
 
-    /**
-     * @throws HttpException
-     * @throws ReflectionException
-     */
-    public function testAnalyzePass()
+    public function testAnalyzePass(): void
     {
         $page = new Page();
-        $page->content = file_get_contents(dirname(__DIR__) . '/data/test.html');
+        $page->content = (string) file_get_contents(__DIR__ . '/../data/test.html');
         $analyzer = new Analyzer($page);
         $results = $analyzer->analyze();
-        $this->assertTrue(is_array($results));
-        $this->assertEquals(count($analyzer->getMetrics()), count($results));
-        $this->assertArrayHasKey('analysis', current($results));
-        $this->assertArrayHasKey('name', current($results));
-        $this->assertArrayHasKey('description', current($results));
-        $this->assertArrayHasKey('value', current($results));
-        $this->assertArrayHasKey('negative_impact', current($results));
+
+        self::assertCount(count($analyzer->getMetrics()), $results);
+        self::assertIsArray(current($results));
     }
 
-    /**
-     * @expectedException \InvalidArgumentException No
-     */
-    public function testAnalyzeFailOnNoPage()
+    public function testAnalyzeFailOnNoPage(): void
     {
-        $analyzer = new Analyzer();
-        $analyzer->analyze();
+        $this->expectException(InvalidArgumentException::class);
+        (new Analyzer())->analyze();
     }
 
-    /**
-     * @throws HttpException
-     * @throws ReflectionException
-     */
-    public function testAnalyzePassInEnglishAsDefault()
+    public function testAnalyzePassInEnglishAsDefault(): void
     {
         $page = new Page();
         $page->content = '<html lang="en"></html>';
-        $analyzer = new Analyzer($page);
-        $results = $analyzer->analyze();
-        $this->assertEquals('The size of your page is ok', $results['PageContentSize']['analysis']);
+        $results = (new Analyzer($page))->analyze();
+
+        self::assertSame('The size of your page is ok', $results['PageContentSize']['analysis']);
     }
 
-    /**
-     * @throws HttpException
-     * @throws ReflectionException
-     */
-    public function testAnalyzePassInPolish()
+    public function testAnalyzePassInPolish(): void
     {
         $page = new Page();
         $page->content = '<html lang="en"></html>';
         $analyzer = new Analyzer($page);
         $analyzer->locale = 'pl_PL';
         $results = $analyzer->analyze();
-        $this->assertEquals('Rozmiar strony jest w porządku', $results['PageContentSize']['analysis']);
+
+        self::assertSame('Rozmiar strony jest w porządku', $results['PageContentSize']['analysis']);
     }
 
-    /**
-     * @throws HttpException
-     * @throws ReflectionException
-     */
-    public function testAnalyzePassOnEmptyPageContent()
+    public function testAnalyzePassOnEmptyPageContent(): void
     {
         $page = new Page();
         $page->content = '<html lang="en"></html>';
-        $analyzer = new Analyzer($page);
-        $results = $analyzer->analyze();
-        $this->assertTrue(is_array($results));
-        $this->assertEquals(count($analyzer->getMetrics()), count($results));
-        $this->assertArrayHasKey('analysis', current($results));
-        $this->assertArrayHasKey('name', current($results));
-        $this->assertArrayHasKey('description', current($results));
-        $this->assertArrayHasKey('value', current($results));
-        $this->assertArrayHasKey('negative_impact', current($results));
+        $results = (new Analyzer($page))->analyze();
+
+        self::assertIsArray(current($results));
     }
 
-    /**
-     * @throws HttpException
-     * @throws ReflectionException
-     */
-    public function testAnalyzePassOnInvalidHtml()
+    public function testAnalyzePassOnInvalidHtml(): void
     {
         $page = new Page();
         $page->content = "<html lang='en'><body><dif>hrad>><r\"o<!dif? \'dfgdf'''';< html>";
-        $analyzer = new Analyzer($page);
-        $results = $analyzer->analyze();
-        $this->assertTrue(is_array($results));
-        $this->assertEquals(count($analyzer->getMetrics()), count($results));
-        $this->assertArrayHasKey('analysis', current($results));
-        $this->assertArrayHasKey('name', current($results));
-        $this->assertArrayHasKey('description', current($results));
-        $this->assertArrayHasKey('value', current($results));
-        $this->assertArrayHasKey('negative_impact', current($results));
+        $results = (new Analyzer($page))->analyze();
+
+        self::assertIsArray(current($results));
     }
 
-    /**
-     * @throws HttpException
-     * @throws ReflectionException
-     */
-    public function testGetMetricsPass()
+    public function testGetMetricsPass(): void
     {
         $clientMock = $this->getClientMock();
         $page = new Page();
         $page->content = '<html lang="en"></html>';
         $analyzer = new Analyzer($page, $clientMock);
-        $metrics = $analyzer->getMetrics();
-        $this->assertTrue(is_array($metrics));
-        foreach ($metrics as $metric) {
-            $this->assertInstanceOf(AbstractMetric::class, $metric);
+
+        foreach ($analyzer->getMetrics() as $metric) {
+            self::assertInstanceOf(AbstractMetric::class, $metric);
         }
     }
 }

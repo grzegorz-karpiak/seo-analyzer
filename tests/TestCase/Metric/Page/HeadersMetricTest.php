@@ -1,24 +1,32 @@
 <?php
+
+declare(strict_types=1);
+
 namespace Tests\TestCase\Metric\Page;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use SeoAnalyzer\Metric\Page\HeadersMetric;
 use Tests\TestCase;
 
-class HeadersMetricTest extends TestCase
+final class HeadersMetricTest extends TestCase
 {
     /**
-     * @dataProvider metricsDataProvider
-     * @throws \ReflectionException
+     * @param array{message: string, impact: int} $expected
      */
-    public function testAnalyzePass($value, array $expected)
+    #[DataProvider('metricsDataProvider')]
+    public function testAnalyzePass(mixed $value, array $expected): void
     {
         $metric = new HeadersMetric($value);
         $message = $metric->analyze();
-        $this->assertContains($expected['message'], $message);
-        $this->assertEquals($metric->impact, $expected['impact']);
+
+        self::assertStringContainsString($expected['message'], $message);
+        self::assertSame($expected['impact'], $metric->impact);
     }
 
-    public function metricsDataProvider()
+    /**
+     * @return array<int, array{0: mixed, 1: array{message: string, impact: int}}>
+     */
+    public static function metricsDataProvider(): array
     {
         return [
             [[], ['message' => 'Looks the site has no headers at all. You should rebuild your page', 'impact' => 7]],
@@ -56,7 +64,7 @@ class HeadersMetricTest extends TestCase
                 ['h1' => ['Lorem'], 'h2' => ['Lorem', 'ipsum', 'dolor'], 'h3' => ['']],
                 ['message' => 'There are no H3 header on the site. Using proper headers structure can', 'impact' => 1]
             ],
-                        [
+            [
                 ['h1' => ['Lorem'], 'h2' => ['Lorem', 'ipsum', 'dolor'], 'h3' => ['lorem', 'ipsum']],
                 ['message' => 'The headers structure on the site looks very good', 'impact' => 0]
             ]

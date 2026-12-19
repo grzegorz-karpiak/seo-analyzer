@@ -1,0 +1,69 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.1.0] - 2026-12-19
+
+Requires PHP 8.2 or higher.
+
+### Added
+
+- CLI tool `bin/seo-analyzer` with `analyze` and `analyze-file` commands,
+  `table`/`json` output formats and a `--fail-on-impact` option for CI pipelines.
+- GitHub Actions CI (PHP 8.2, 8.3, 8.4) with PHPUnit, PHPStan (max level)
+  and PHP-CS-Fixer.
+- PSR-16 based cache with a configurable directory
+  (`SEO_ANALYZER_CACHE_DIR`) and namespace.
+- `RedirectHistoryAwareInterface` (optional HTTP client interface) so redirect
+  detection no longer leaks the HTTP client implementation into `Page`.
+  Existing `ClientInterface` implementations stay compatible.
+- PHPStan and PHP-CS-Fixer configuration.
+- CLI command tests.
+
+### Changed
+
+- Dependencies updated: Guzzle 8, Symfony 7.4, PSR simple-cache 3,
+  PHPUnit 11, PHPStan 2.
+- All source files use `declare(strict_types=1)` and typed properties.
+- `MetricFactory` uses an explicit metric class map instead of building class
+  names with reflection (it still throws `ReflectionException` for unknown
+  metrics, as before).
+- HTTPS response code is checked against the page host instead of naively
+  replacing `http://` in the URL.
+- robots.txt and sitemap.xml metrics are skipped when there is no page host
+  (e.g. when analyzing a local file).
+
+### Fixed
+
+- Page configuration overrides were ignored (`Page::setConfig()` assigned the
+  default value instead of the user value).
+- Locale passed to `Page` was ignored for keyword density stop words.
+- Cache keys could contain characters reserved by PSR-16 (`/` from base64),
+  which silently disabled caching; keys are now hashed.
+- TLS certificate verification was disabled in the HTTP client; it is now
+  enabled by default.
+- Keyword density analysis dropped non-ASCII words (e.g. Polish diacritics);
+  text is now tokenized as UTF-8.
+- Multi-byte strings (page size, H1 and title length, URL length) were measured
+  in bytes instead of characters.
+- `array_merge(...)` fatal error when no keywords were found.
+- `Page` accessed an undefined `$this->dom` property.
+- `Cache::remember()` treated falsy cached values as cache misses.
+- Keyword metrics (URL, path, title, description) overwrote each other in the
+  metrics list, so only one of them was analyzed.
+- Invalid HTML is parsed without external network access (`LIBXML_NONET`).
+
+### Removed
+
+- Travis CI, SonarCloud and Code Climate configuration.
+- Old Dockerfile (PHP 7.2).
+- `ExampleCustomParser` moved from `src/` to `examples/CustomParser.php`.
+
+## [1.0.5] and earlier
+
+See the git history.

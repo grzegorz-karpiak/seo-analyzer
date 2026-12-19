@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\Metric\Page\Keyword;
 
 use SeoAnalyzer\Metric\AbstractMetric;
@@ -7,9 +9,9 @@ use SeoAnalyzer\Metric\KeywordBasedMetricInterface;
 
 class HeadersMetric extends AbstractMetric implements KeywordBasedMetricInterface
 {
-    public $description = 'Does the headers contain a key phrase?';
+    public string $description = 'Does the headers contain a key phrase?';
 
-    protected $results = [
+    protected array $results = [
         'no_keyword_h1' => [
             self::IMPACT => 7,
             self::MESSAGE => 'The main H1 header does not contain the keyword phrase. Adding it could strongly improve SEO'
@@ -20,7 +22,7 @@ class HeadersMetric extends AbstractMetric implements KeywordBasedMetricInterfac
         ]
     ];
 
-    public function __construct($inputData)
+    public function __construct(mixed $inputData)
     {
         parent::__construct($inputData);
         $this->setUpResultsConditions();
@@ -36,6 +38,7 @@ class HeadersMetric extends AbstractMetric implements KeywordBasedMetricInterfac
 
     /**
      * @inheritDoc
+     * @param array<string, mixed> $conditions
      */
     protected function setUpResultsConditions(array $conditions = []): bool
     {
@@ -54,15 +57,21 @@ class HeadersMetric extends AbstractMetric implements KeywordBasedMetricInterfac
      */
     private function isKeywordMissingInHeaders(string $headerType = 'h1'): bool
     {
-        if (empty($this->value[self::HEADERS]) || empty($this->value[self::HEADERS][$headerType])) {
+        $data = is_array($this->value) ? $this->value : [];
+        $headers = $data[self::HEADERS] ?? null;
+        $keyword = $data['keyword'] ?? null;
+        if (!is_string($keyword) || $keyword === '' || !is_array($headers)) {
             return true;
         }
-        $keywordNotFound = true;
-        foreach ($this->value[self::HEADERS][$headerType] as $headerContent) {
-            if (stripos($headerContent, $this->value['keyword']) !== false) {
-                $keywordNotFound = false;
+        $headerContents = $headers[$headerType] ?? null;
+        if (!is_array($headerContents) || $headerContents === []) {
+            return true;
+        }
+        foreach ($headerContents as $headerContent) {
+            if (is_scalar($headerContent) && stripos((string) $headerContent, $keyword) !== false) {
+                return false;
             }
         }
-        return $keywordNotFound;
+        return true;
     }
 }

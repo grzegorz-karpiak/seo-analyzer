@@ -1,19 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\Metric\Page;
 
 class HeadersKeywordDensityMetric extends AbstractKeywordDensityMetric
 {
-    public $description = 'Keyword density in page headers';
+    public string $description = 'Keyword density in page headers';
 
     /**
      * @inheritdoc
      */
     public function analyze(): string
     {
-        if (!empty($overusedWords = $this->getHeadersOverusedWords())) {
+        $overusedWords = $this->getHeadersOverusedWords();
+        if ($overusedWords !== []) {
             $this->impact = 4;
-            $this->value['overused'] = $overusedWords;
+            $keywords = is_array($this->value) ? $this->value : [];
+            $keywords['overused'] = $overusedWords;
+            $this->value = $keywords;
             return 'There are some overused keywords in headers. You should consider limiting the use of those phrases';
         }
         return 'The keywords density in headers looks good';
@@ -22,16 +27,15 @@ class HeadersKeywordDensityMetric extends AbstractKeywordDensityMetric
     /**
      * Get overused words from headers.
      *
-     * @return array
+     * @return list<string>
      */
     protected function getHeadersOverusedWords(): array
     {
-        $this->value = $this->getHeadersKeywords();
+        $headersKeywords = $this->getHeadersKeywords();
+        $this->value = $headersKeywords;
         $overusedWords = [];
-        if (!empty($this->value)) {
-            foreach ($this->value as $keywords) {
-                $overusedWords = array_merge($overusedWords, $this->getOverusedKeywords($keywords, 35, 3));
-            }
+        foreach ($headersKeywords as $keywords) {
+            $overusedWords = array_merge($overusedWords, $this->getOverusedKeywords($keywords, 35, 3));
         }
         return $overusedWords;
     }
@@ -39,20 +43,23 @@ class HeadersKeywordDensityMetric extends AbstractKeywordDensityMetric
     /**
      * Returns headers keywords.
      *
-     * @param int $maxPhaseWords
-     * @return array
+     * @param int $maxPhraseWords
+     * @return array<string, array<int, array<string, float>>>
      */
-    protected function getHeadersKeywords(int $maxPhaseWords = 3): array
+    protected function getHeadersKeywords(int $maxPhraseWords = 3): array
     {
+        $data = is_array($this->value) ? $this->value : [];
+        $headers = is_array($data['headers'] ?? null) ? $data['headers'] : [];
+        $stopWords = $this->normalizeStopWords($data['stop_words'] ?? []);
         $keywords = [];
-        if (!empty($this->value['headers'])) {
-            foreach ($this->value['headers'] as $header => $headersContent) {
-                $keywords[$header] = $this->analyseKeywords(
-                    implode(" ", $headersContent),
-                    $this->value['stop_words'],
-                    $maxPhaseWords
-                );
-            }
+        foreach ($headers as $header => $headersContent) {
+            $headerText = is_array($headersContent)
+                ? implode(' ', array_map(
+                    static fn (mixed $header): string => is_scalar($header) ? (string) $header : '',
+                    $headersContent
+                ))
+                : '';
+            $keywords[(string) $header] = $this->analyseKeywords($headerText, $stopWords, $maxPhraseWords);
         }
         return $keywords;
     }

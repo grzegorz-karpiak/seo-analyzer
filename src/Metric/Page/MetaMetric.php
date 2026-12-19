@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeoAnalyzer\Metric\Page;
 
 use SeoAnalyzer\Factor;
@@ -7,9 +9,9 @@ use SeoAnalyzer\Metric\AbstractMetric;
 
 class MetaMetric extends AbstractMetric
 {
-    public $description = 'Html meta tags information';
+    public string $description = 'Html meta tags information';
 
-    protected $results = [
+    protected array $results = [
         'no_tags' => [
             self::IMPACT => 8,
             self::MESSAGE => 'Missing page title and description meta tags. You should add the title meta tag at least'
@@ -31,7 +33,7 @@ class MetaMetric extends AbstractMetric
         ]
     ];
 
-    public function __construct($inputData)
+    public function __construct(mixed $inputData)
     {
         parent::__construct($inputData);
         $this->setUpResultsConditions();
@@ -47,31 +49,24 @@ class MetaMetric extends AbstractMetric
 
     /**
      * @inheritDoc
+     * @param array<string, mixed> $conditions
      */
     protected function setUpResultsConditions(array $conditions = []): bool
     {
-        $conditions = ['no_tags' => empty($this->value)];
-        if (empty($this->value)) {
+        $value = is_array($this->value) ? $this->value : [];
+        $conditions = ['no_tags' => $value === []];
+        if ($value === []) {
             return parent::setUpResultsConditions($conditions);
         }
+        $title = $value[Factor::TITLE] ?? null;
+        $title = is_string($title) ? $title : '';
+        $meta = $value[Factor::META] ?? null;
+        $description = is_array($meta) ? ($meta[self::DESCRIPTION] ?? null) : null;
         $conditions = array_merge($conditions, [
-            'title_length' => $this->checkTitleTag(),
-            'missing_description' => isset($this->value['meta']) && empty($this->value['meta'][self::DESCRIPTION]),
-            'description_length' => $this->checkMetaDescriptionTag()
+            'title_length' => mb_strlen($title) < 10 || mb_strlen($title) > 60,
+            'missing_description' => isset($value[Factor::META]) && ($description === null || $description === ''),
+            'description_length' => is_string($description) && (mb_strlen($description) < 30 || mb_strlen($description) > 120),
         ]);
         return parent::setUpResultsConditions($conditions);
-    }
-
-    private function checkTitleTag($minLength = 10, $maxLength = 60)
-    {
-        return isset($this->value[Factor::TITLE])
-            && (strlen($this->value[Factor::TITLE]) < $minLength || strlen($this->value[Factor::TITLE]) > $maxLength);
-    }
-
-    private function checkMetaDescriptionTag($minLength = 30, $maxLength = 120)
-    {
-        return isset($this->value[Factor::META][self::DESCRIPTION])
-            && (strlen($this->value[Factor::META][self::DESCRIPTION]) < $minLength
-                || strlen($this->value[Factor::META][self::DESCRIPTION]) > $maxLength);
     }
 }
