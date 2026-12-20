@@ -6,12 +6,27 @@ namespace SeoAnalyzer\HttpClient;
 
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Handler\CurlHandler;
+use GuzzleHttp\Handler\CurlMultiHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\RedirectMiddleware;
+use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use ReflectionProperty;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
 
+/**
+ * @phpstan-type RequestOptions array{
+ *     headers?: array<string, string>,
+ *     timeout?: float|int,
+ *     allow_redirects?: bool|array{track_redirects?: bool, max?: int, strict?: bool},
+ *     curl?: array<int|string, mixed>
+ * }
+ * @phpstan-type RequestHandler callable(RequestInterface, array<array-key, mixed>): PromiseInterface<ResponseInterface, mixed>
+ */
 class Client implements ClientInterface, RedirectHistoryAwareInterface
 {
     private const USER_AGENT = 'grgk-seo-analyzer/2.0';
@@ -25,13 +40,89 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
     ];
 
     /**
+     * @var list<string>
+     */
+    private const PROHIBITED_IPV4_RANGES = [
+        '0.0.0.0/8',
+        '10.0.0.0/8',
+        '100.64.0.0/10',
+        '127.0.0.0/8',
+        '169.254.0.0/16',
+        '172.16.0.0/12',
+        '192.0.0.0/24',
+        '192.0.2.0/24',
+        '192.88.99.0/24',
+        '192.168.0.0/16',
+        '198.18.0.0/15',
+        '198.51.100.0/24',
+        '203.0.113.0/24',
+        '224.0.0.0/4',
+        '240.0.0.0/4',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    private const PROHIBITED_IPV6_RANGES = [
+        '::/128',
+        '::1/128',
+        '100::/64',
+        '2001::/23',
+        '2001:db8::/32',
+        '2002::/16',
+        '3fff::/20',
+        '5f00::/16',
+        '64:ff9b:1::/48',
+        'fc00::/7',
+        'fe80::/10',
+        'ff00::/8',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    private const EMBEDDED_IPV4_PREFIXES = [
+        '::/96',
+        '::ffff:0:0/96',
+        '64:ff9b::/96',
+    ];
+
+    /**
+     * @var HandlerStack<RequestHandler>
+     */
+    private readonly HandlerStack $handlerStack;
+
+    private readonly HostResolverInterface $hostResolver;
+
+    private readonly FetchPolicy $fetchPolicy;
+
+    private readonly GuzzleClient $httpClient;
+
+    /**
+     * @param HandlerStack<RequestHandler>|null $handlerStack
+     * @param HostResolverInterface|null $hostResolver
+     * @param FetchPolicy|null $fetchPolicy
+     */
+    public function __construct(
+        ?HandlerStack $handlerStack = null,
+        ?HostResolverInterface $hostResolver = null,
+        ?FetchPolicy $fetchPolicy = null,
+    ) {
+        $this->handlerStack = $handlerStack ?? HandlerStack::create();
+        $this->hostResolver = $hostResolver ?? new SystemHostResolver();
+        $this->fetchPolicy = $fetchPolicy ?? new FetchPolicy();
+        $this->httpClient = new GuzzleClient(['handler' => $this->handlerStack]);
+    }
+
+    /**
      * @inheritdoc
      */
     public function get(string $url, array $options = []): ResponseInterface
     {
-        self::assertAllowedUrl($url);
+        $parsedUrl = self::assertAllowedUrl($url);
+        $options = $this->withDestinationOptions($parsedUrl, $options);
         try {
-            return (new GuzzleClient())->request('GET', $url, $options + self::DEFAULT_OPTIONS);
+            return $this->httpClient->request('GET', $url, $options + self::DEFAULT_OPTIONS);
         } catch (GuzzleException $e) {
             throw new HttpException(
                 'Error getting url: ' . $e->getMessage(),
@@ -45,9 +136,10 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
      * Rejects URLs that are not absolute http/https URLs or that carry credentials.
      *
      * @param string $url
+     * @return array{scheme: string, host: string, port?: int}
      * @throws InputException
      */
-    private static function assertAllowedUrl(string $url): void
+    private static function assertAllowedUrl(string $url): array
     {
         $parsedUrl = parse_url($url);
         if ($parsedUrl === false || !isset($parsedUrl['scheme'])) {
@@ -69,6 +161,159 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
         if (!isset($parsedUrl['host']) || $parsedUrl['host'] === '') {
             throw new InputException(sprintf('Invalid URL: "%s".', $url), ErrorCode::INPUT_INVALID_URL);
         }
+
+        $allowedUrl = ['scheme' => $scheme, 'host' => $parsedUrl['host']];
+        if (isset($parsedUrl['port'])) {
+            $allowedUrl['port'] = $parsedUrl['port'];
+        }
+        return $allowedUrl;
+    }
+
+    /**
+     * Validates the destination addresses and pins them for the connection.
+     *
+     * @param array{scheme: string, host: string, port?: int} $parsedUrl
+     * @param RequestOptions $options
+     * @return RequestOptions
+     * @throws HttpException
+     */
+    private function withDestinationOptions(array $parsedUrl, array $options): array
+    {
+        $host = strtolower(trim($parsedUrl['host'], '[]'));
+        $addresses = $this->hostResolver->resolve($host);
+        if ($addresses === []) {
+            throw new HttpException(
+                sprintf('Could not resolve host: "%s".', $host),
+                ErrorCode::HTTP_NETWORK_FAILURE
+            );
+        }
+
+        $privateHostAllowed = $this->fetchPolicy->allowsPrivateHost($host);
+        foreach ($addresses as $address) {
+            if (filter_var($address, FILTER_VALIDATE_IP) === false) {
+                throw new HttpException(
+                    sprintf('Invalid destination address: "%s".', $address),
+                    ErrorCode::HTTP_DESTINATION_DENIED
+                );
+            }
+            if (!$privateHostAllowed && !self::isPublicAddress($address)) {
+                throw new HttpException(
+                    sprintf('Destination address is not allowed: "%s".', $address),
+                    ErrorCode::HTTP_DESTINATION_DENIED
+                );
+            }
+        }
+
+        $this->assertHandlerCanPin();
+
+        // An empty proxy overrides libcurl's ambient http(s)_proxy environment
+        // settings, which would otherwise resolve the destination themselves.
+        $curlOptions = [CURLOPT_PROXY => ''];
+        if (filter_var($host, FILTER_VALIDATE_IP) === false) {
+            $port = $parsedUrl['port'] ?? (strtolower($parsedUrl['scheme']) === 'https' ? 443 : 80);
+            $curlOptions = [CURLOPT_RESOLVE => [self::resolveEntry($host, $port, $addresses)]] + $curlOptions;
+        }
+
+        $configuredCurlOptions = $options['curl'] ?? null;
+        $options['curl'] = $curlOptions + (is_array($configuredCurlOptions) ? $configuredCurlOptions : []);
+
+        return $options;
+    }
+
+    /**
+     * Fails closed unless the underlying handler is Guzzle's cURL handler,
+     * because only that handler can pin a validated address.
+     *
+     * @throws HttpException
+     */
+    private function assertHandlerCanPin(): void
+    {
+        // HandlerStack exposes no getter for its base handler.
+        $handlerProperty = new ReflectionProperty(HandlerStack::class, 'handler');
+        $handler = $handlerProperty->getValue($this->handlerStack);
+        while ($handler instanceof HandlerStack) {
+            $handler = $handlerProperty->getValue($handler);
+        }
+        if (!$handler instanceof CurlHandler && !$handler instanceof CurlMultiHandler) {
+            throw new HttpException(
+                'The HTTP handler cannot pin destination addresses.',
+                ErrorCode::HTTP_DESTINATION_DENIED
+            );
+        }
+    }
+
+    /**
+     * @param list<string> $addresses
+     */
+    private static function resolveEntry(string $host, int $port, array $addresses): string
+    {
+        $pinnedAddresses = array_map(
+            static fn (string $address): string => str_contains($address, ':') ? '[' . $address . ']' : $address,
+            $addresses
+        );
+
+        return sprintf('%s:%d:%s', $host, $port, implode(',', $pinnedAddresses));
+    }
+
+    private static function isPublicAddress(string $address): bool
+    {
+        $packed = inet_pton($address);
+        if ($packed === false) {
+            return false;
+        }
+        if (strlen($packed) === 4) {
+            return !self::matchesAnyRange($packed, self::PROHIBITED_IPV4_RANGES);
+        }
+        if (strlen($packed) !== 16) {
+            return false;
+        }
+        foreach (self::EMBEDDED_IPV4_PREFIXES as $prefix) {
+            if (self::matchesAnyRange($packed, [$prefix])) {
+                $embedded = inet_ntop(substr($packed, 12, 4));
+                if ($embedded === false || !self::isPublicAddress($embedded)) {
+                    return false;
+                }
+            }
+        }
+
+        return !self::matchesAnyRange($packed, self::PROHIBITED_IPV6_RANGES);
+    }
+
+    /**
+     * @param list<string> $ranges
+     */
+    private static function matchesAnyRange(string $packedAddress, array $ranges): bool
+    {
+        foreach ($ranges as $range) {
+            if (self::cidrContains($range, $packedAddress)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static function cidrContains(string $range, string $packedAddress): bool
+    {
+        $separator = strpos($range, '/');
+        if ($separator === false) {
+            return false;
+        }
+        $packedNetwork = inet_pton(substr($range, 0, $separator));
+        $bits = (int) substr($range, $separator + 1);
+        if ($packedNetwork === false || strlen($packedNetwork) !== strlen($packedAddress)) {
+            return false;
+        }
+        $bytes = intdiv($bits, 8);
+        if ($bytes > 0 && substr($packedAddress, 0, $bytes) !== substr($packedNetwork, 0, $bytes)) {
+            return false;
+        }
+        $remainingBits = $bits % 8;
+        if ($remainingBits === 0) {
+            return true;
+        }
+        $mask = (0xff << (8 - $remainingBits)) & 0xff;
+
+        return (ord($packedAddress[$bytes]) & $mask) === (ord($packedNetwork[$bytes]) & $mask);
     }
 
     /**
