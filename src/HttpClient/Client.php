@@ -10,6 +10,9 @@ use GuzzleHttp\Handler\CurlHandler;
 use GuzzleHttp\Handler\CurlMultiHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriComparator;
+use GuzzleHttp\Psr7\UriResolver;
 use GuzzleHttp\RedirectMiddleware;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -32,7 +35,6 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
     private const USER_AGENT = 'grgk-seo-analyzer/2.0';
 
     private const DEFAULT_OPTIONS = [
-        'allow_redirects' => ['track_redirects' => true],
         'headers' => [
             'User-Agent' => self::USER_AGENT
         ],
@@ -116,20 +118,103 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
 
     /**
      * @inheritdoc
+     *
+     * Redirects are followed here, one validated hop at a time, so every target
+     * passes the same scheme, credential and destination checks as the original
+     * URL. The hop count is capped by {@see FetchPolicy::$maxRedirects}.
      */
     public function get(string $url, array $options = []): ResponseInterface
     {
-        $parsedUrl = self::assertAllowedUrl($url);
-        $options = $this->withDestinationOptions($parsedUrl, $options);
-        try {
-            return $this->httpClient->request('GET', $url, $options + self::DEFAULT_OPTIONS);
-        } catch (GuzzleException $e) {
-            throw new HttpException(
-                'Error getting url: ' . $e->getMessage(),
-                ErrorCode::HTTP_NETWORK_FAILURE,
-                $e
-            );
+        $followRedirects = ($options['allow_redirects'] ?? true) !== false;
+        unset($options['allow_redirects']);
+        $headers = $options['headers'] ?? [];
+        $history = [];
+        $statusHistory = [];
+        $currentUrl = $url;
+
+        for ($redirects = 0;; $redirects++) {
+            $parsedUrl = self::assertAllowedUrl($currentUrl);
+            $requestOptions = $options;
+            $requestOptions['headers'] = $headers + self::DEFAULT_OPTIONS['headers'];
+            $requestOptions = $this->withDestinationOptions($parsedUrl, $requestOptions);
+            $requestOptions['allow_redirects'] = false;
+            try {
+                $response = $this->httpClient->request(
+                    'GET',
+                    $currentUrl,
+                    $requestOptions + self::DEFAULT_OPTIONS
+                );
+            } catch (GuzzleException $e) {
+                throw new HttpException(
+                    'Error getting url: ' . $e->getMessage(),
+                    ErrorCode::HTTP_NETWORK_FAILURE,
+                    $e
+                );
+            }
+
+            $location = $response->getHeaderLine('Location');
+            if (!$followRedirects || !self::isRedirectStatusCode($response->getStatusCode()) || $location === '') {
+                return self::withRedirectHistory($response, $history, $statusHistory);
+            }
+            if ($redirects >= $this->fetchPolicy->maxRedirects) {
+                throw new HttpException(
+                    sprintf('Too many redirects (maximum %d).', $this->fetchPolicy->maxRedirects),
+                    ErrorCode::HTTP_REDIRECT_POLICY
+                );
+            }
+
+            $currentUri = new Uri($currentUrl);
+            $nextUri = UriResolver::resolve($currentUri, new Uri($location));
+            $nextUrl = (string) $nextUri;
+            $history[] = $nextUrl;
+            $statusHistory[] = (string) $response->getStatusCode();
+            if (UriComparator::isCrossOrigin($currentUri, $nextUri)) {
+                $headers = self::withoutSensitiveHeaders($headers);
+            }
+            $currentUrl = $nextUrl;
         }
+    }
+
+    private static function isRedirectStatusCode(int $statusCode): bool
+    {
+        return in_array($statusCode, [301, 302, 303, 307, 308], true);
+    }
+
+    /**
+     * Keeps the redirect history readable through RedirectHistoryAwareInterface.
+     *
+     * @param list<string> $history
+     * @param list<string> $statusHistory
+     */
+    private static function withRedirectHistory(
+        ResponseInterface $response,
+        array $history,
+        array $statusHistory
+    ): ResponseInterface {
+        if ($history === []) {
+            return $response;
+        }
+
+        return $response
+            ->withHeader(RedirectMiddleware::HISTORY_HEADER, $history)
+            ->withHeader(RedirectMiddleware::STATUS_HISTORY_HEADER, $statusHistory);
+    }
+
+    /**
+     * Drops credentials and cookies that must not follow a cross-origin redirect.
+     *
+     * @param array<string, string> $headers
+     * @return array<string, string>
+     */
+    private static function withoutSensitiveHeaders(array $headers): array
+    {
+        foreach (array_keys($headers) as $name) {
+            if (in_array(strtolower($name), ['authorization', 'cookie'], true)) {
+                unset($headers[$name]);
+            }
+        }
+
+        return $headers;
     }
 
     /**

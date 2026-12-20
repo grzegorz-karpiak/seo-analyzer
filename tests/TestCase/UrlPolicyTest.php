@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\TestCase;
 
+use GuzzleHttp\Handler\CurlHandler;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Promise\FulfilledPromise;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use SeoAnalyzer\Factor;
 use SeoAnalyzer\HttpClient\Client;
 use SeoAnalyzer\HttpClient\ClientInterface;
@@ -22,6 +26,19 @@ use Tests\TestCase;
 
 final class UrlPolicyTest extends TestCase
 {
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        // The redirect tests fake the handler, so libcurl never runs; define its
+        // option constants when ext-curl is not loaded (local and CI images).
+        if (!defined('CURLOPT_PROXY')) {
+            define('CURLOPT_PROXY', 10004);
+        }
+        if (!defined('CURLOPT_RESOLVE')) {
+            define('CURLOPT_RESOLVE', 10203);
+        }
+    }
+
     /**
      * @return array<string, array{string, ErrorCode}>
      */
@@ -293,5 +310,250 @@ final class UrlPolicyTest extends TestCase
         $resolver->expects(self::once())->method('resolve')->with($host)->willReturn($addresses);
 
         return $resolver;
+    }
+
+    public function testClientRejectsRedirectToProhibitedDestination(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(302, ['Location' => 'http://internal.example.com/']), new Response(200)],
+            $requests,
+            $options,
+            ['example.com' => ['93.184.216.34'], 'internal.example.com' => ['10.0.0.1']]
+        );
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected HttpException for a redirect to a private address.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_DESTINATION_DENIED, $e->errorCode());
+        }
+        self::assertCount(1, $requests);
+    }
+
+    public function testClientCapsRedirectHops(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [
+                new Response(302, ['Location' => '/one']),
+                new Response(302, ['Location' => '/two']),
+                new Response(302, ['Location' => '/three']),
+            ],
+            $requests,
+            $options,
+            ['example.com' => ['93.184.216.34']],
+            new FetchPolicy(maxRedirects: 2)
+        );
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected HttpException when the redirect cap is exceeded.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_REDIRECT_POLICY, $e->errorCode());
+        }
+        // The initial request and the two allowed hops; the third redirect is refused.
+        self::assertCount(3, $requests);
+    }
+
+    public function testClientResolvesRelativeRedirectsAndTracksHistory(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [
+                new Response(301, ['Location' => '/first']),
+                new Response(302, ['Location' => 'second?x=1']),
+                new Response(200, [], 'ok'),
+            ],
+            $requests,
+            $options
+        );
+
+        $response = $client->get('http://example.com/start');
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('ok', (string) $response->getBody());
+        self::assertSame('http://example.com/first', (string) $requests[1]->getUri());
+        self::assertSame('http://example.com/second?x=1', (string) $requests[2]->getUri());
+        self::assertSame(
+            ['http://example.com/first', 'http://example.com/second?x=1'],
+            $client->getRedirectHistory($response)
+        );
+        self::assertSame(['301', '302'], $response->getHeader('X-Guzzle-Redirect-Status-History'));
+    }
+
+    public function testClientPinsRedirectDestination(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(302, ['Location' => 'http://other.example.com/']), new Response(200)],
+            $requests,
+            $options,
+            [
+                'example.com' => ['93.184.216.34'],
+                'other.example.com' => ['93.184.216.35'],
+            ]
+        );
+
+        $client->get('http://example.com/');
+
+        $curlOptions = $options[1]['curl'] ?? null;
+        self::assertIsArray($curlOptions);
+        self::assertSame(['other.example.com:80:93.184.216.35'], $curlOptions[CURLOPT_RESOLVE]);
+    }
+
+    public function testClientDropsCredentialsOnCrossOriginRedirect(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(302, ['Location' => 'http://other.example.com/']), new Response(200)],
+            $requests,
+            $options,
+            [
+                'example.com' => ['93.184.216.34'],
+                'other.example.com' => ['93.184.216.35'],
+            ]
+        );
+
+        $client->get('http://example.com/', [
+            'headers' => ['Authorization' => 'Bearer secret', 'Cookie' => 'a=b'],
+        ]);
+
+        self::assertSame('Bearer secret', $requests[0]->getHeaderLine('Authorization'));
+        self::assertSame('a=b', $requests[0]->getHeaderLine('Cookie'));
+        self::assertSame('', $requests[1]->getHeaderLine('Authorization'));
+        self::assertSame('', $requests[1]->getHeaderLine('Cookie'));
+    }
+
+    public function testClientKeepsCredentialsOnSameOriginRedirect(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(302, ['Location' => '/next']), new Response(200)],
+            $requests,
+            $options
+        );
+
+        $client->get('http://example.com/', [
+            'headers' => ['Authorization' => 'Bearer secret', 'Cookie' => 'a=b'],
+        ]);
+
+        self::assertSame('Bearer secret', $requests[1]->getHeaderLine('Authorization'));
+        self::assertSame('a=b', $requests[1]->getHeaderLine('Cookie'));
+    }
+
+    public function testClientRejectsRedirectToDisallowedScheme(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(302, ['Location' => 'ftp://example.com/file']), new Response(200)],
+            $requests,
+            $options
+        );
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected InputException for a redirect to a disallowed scheme.');
+        } catch (InputException $e) {
+            self::assertSame(ErrorCode::INPUT_SCHEME_NOT_ALLOWED, $e->errorCode());
+        }
+        self::assertCount(1, $requests);
+    }
+
+    public function testClientRejectsRedirectWithCredentials(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(302, ['Location' => 'http://user:pass@example.com/']), new Response(200)],
+            $requests,
+            $options
+        );
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected InputException for a redirect carrying credentials.');
+        } catch (InputException $e) {
+            self::assertSame(ErrorCode::INPUT_CREDENTIALS_NOT_ALLOWED, $e->errorCode());
+        }
+        self::assertCount(1, $requests);
+    }
+
+    public function testClientReturnsRedirectWhenFollowingIsDisabled(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(302, ['Location' => '/next'])],
+            $requests,
+            $options
+        );
+
+        $response = $client->get('http://example.com/', ['allow_redirects' => false]);
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertCount(1, $requests);
+        self::assertSame([], $client->getRedirectHistory($response));
+    }
+
+    public function testClientReturnsRedirectWithoutLocation(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient([new Response(302)], $requests, $options);
+
+        $response = $client->get('http://example.com/');
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertCount(1, $requests);
+    }
+
+    /**
+     * Builds a client whose handler passes the destination-pinning check but
+     * serves queued responses instead of touching the network.
+     *
+     * @param list<ResponseInterface> $responses
+     * @param list<RequestInterface> $requests Captured requests, filled by the handler.
+     * @param list<array<string, mixed>> $options Captured request options, filled by the handler.
+     * @param array<string, list<string>> $addresses Resolved addresses per host.
+     */
+    private function getRedirectingClient(
+        array $responses,
+        array &$requests,
+        array &$options,
+        array $addresses = ['example.com' => ['93.184.216.34']],
+        ?FetchPolicy $fetchPolicy = null
+    ): Client {
+        $queue = $responses;
+        $handlerStack = HandlerStack::create(new CurlHandler());
+        $handlerStack->push(
+            static function (callable $handler) use (&$queue, &$requests, &$options): callable {
+                return static function (
+                    RequestInterface $request,
+                    array $requestOptions
+                ) use (&$queue, &$requests, &$options): FulfilledPromise {
+                    $requests[] = $request;
+                    $options[] = $requestOptions;
+                    $response = array_shift($queue);
+
+                    return new FulfilledPromise(
+                        $response instanceof ResponseInterface ? $response : new Response(200)
+                    );
+                };
+            }
+        );
+        $resolver = self::createStub(HostResolverInterface::class);
+        $resolver->method('resolve')->willReturnCallback(
+            static fn (string $host): array => $addresses[$host] ?? []
+        );
+
+        return new Client($handlerStack, $resolver, $fetchPolicy);
     }
 }
