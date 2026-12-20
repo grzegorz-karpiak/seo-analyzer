@@ -8,6 +8,7 @@ use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\RedirectMiddleware;
 use Psr\Http\Message\ResponseInterface;
+use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 
 class Client implements ClientInterface, RedirectHistoryAwareInterface
@@ -30,7 +31,11 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
         try {
             return (new GuzzleClient())->request('GET', $url, $options + self::DEFAULT_OPTIONS);
         } catch (GuzzleException $e) {
-            throw new HttpException('Error getting url: ' . $e->getMessage(), (int) $e->getCode(), $e);
+            throw new HttpException(
+                'Error getting url: ' . $e->getMessage(),
+                ErrorCode::HTTP_NETWORK_FAILURE,
+                $e
+            );
         }
     }
 

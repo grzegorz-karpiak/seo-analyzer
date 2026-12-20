@@ -7,6 +7,7 @@ namespace Tests\TestCase;
 use InvalidArgumentException;
 use SeoAnalyzer\Analyzer;
 use SeoAnalyzer\HttpClient\ClientInterface;
+use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\Metric\AbstractMetric;
 use SeoAnalyzer\Page;
@@ -57,7 +58,9 @@ final class AnalyzerTest extends TestCase
     public function testAnalyzeUrlFailOnUnreachableUrl(): void
     {
         $clientMock = $this->createMock(ClientInterface::class);
-        $clientMock->method('get')->willThrowException(new HttpException('Connection failed'));
+        $clientMock->method('get')->willThrowException(
+            new HttpException('Connection failed', ErrorCode::HTTP_NETWORK_FAILURE)
+        );
 
         $this->expectException(HttpException::class);
         (new Analyzer(null, $clientMock))->analyzeUrl('http://invalid-url');
