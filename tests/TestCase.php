@@ -25,7 +25,7 @@ abstract class TestCase extends PhpUnitTestCase
      * @param string[] $redirects Redirect history to be returned
      * @return MockObject&ClientInterface
      */
-    public function getClientMock(string $response = null, array $redirects = ['https://redirect.example.org']): MockObject
+    public function getClientMock(?string $response = null, array $redirects = ['https://redirect.example.org']): MockObject
     {
         if ($response === null || $response === '') {
             $response = (string) file_get_contents(__DIR__ . '/data/test.html');

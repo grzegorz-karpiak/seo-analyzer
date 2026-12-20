@@ -18,7 +18,7 @@ abstract class AbstractParser implements ParserInterface
     /**
      * @param string|null $html Html document to parse.
      */
-    public function __construct(string $html = null)
+    public function __construct(?string $html = null)
     {
         $this->dom = new DOMDocument();
         if ($html !== null && $html !== '') {
