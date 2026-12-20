@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ClientInterface::get()` accepts a per-request `fetch_policy` option that
+  replaces the client's `FetchPolicy` for that request.
+
+### Changed
+
+- URL fetching enforces the content-type allowlist and raises
+  `http.unsupported_content_type` for other (or missing) media types.
+- Non-success responses raise `http.response_status` instead of being returned
+  silently; terminal redirects (following disabled, or no `Location`) are still
+  returned to the caller.
+- robots.txt and sitemap.xml are fetched with a relaxed plain-text/XML
+  content-type profile.
+
 ## [1.1.0] - 2026-12-19
 
 Requires PHP 8.2 or higher.

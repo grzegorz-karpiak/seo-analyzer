@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use SeoAnalyzer\HttpClient\Client;
 use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
+use SeoAnalyzer\HttpClient\FetchPolicy;
 use SeoAnalyzer\Metric\AbstractMetric;
 use SeoAnalyzer\Metric\MetricFactory;
 use Symfony\Component\Translation\Loader\YamlFileLoader;
@@ -175,7 +176,9 @@ class Analyzer
         $fileUrl = $url . '/' . $filename;
         $content = $cache->remember('file_content_' . sha1($fileUrl), function () use ($fileUrl): string|false {
             try {
-                return $this->client->get($fileUrl)->getBody()->getContents();
+                // robots.txt and sitemap.xml are plain text or XML, not HTML.
+                $fetchPolicy = new FetchPolicy(allowedContentTypes: ['text/plain', 'application/xml', 'text/xml']);
+                return $this->client->get($fileUrl, ['fetch_policy' => $fetchPolicy])->getBody()->getContents();
             } catch (HttpException) {
                 return false;
             }

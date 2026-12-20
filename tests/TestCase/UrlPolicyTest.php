@@ -222,7 +222,7 @@ final class UrlPolicyTest extends TestCase
 
     public function testClientFailsClosedWhenHandlerCannotPin(): void
     {
-        $handlerStack = HandlerStack::create(new MockHandler([new Response(200)]));
+        $handlerStack = HandlerStack::create(new MockHandler([new Response(200, ['Content-Type' => 'text/html'])]));
         $client = new Client($handlerStack, $this->getResolverMock(['93.184.216.34']));
 
         try {
@@ -235,7 +235,7 @@ final class UrlPolicyTest extends TestCase
 
     public function testAllowedPrivateHostSkipsOnlyAddressPolicy(): void
     {
-        $handlerStack = HandlerStack::create(new MockHandler([new Response(200)]));
+        $handlerStack = HandlerStack::create(new MockHandler([new Response(200, ['Content-Type' => 'text/html'])]));
         $client = new Client(
             $handlerStack,
             $this->getResolverMock(['127.0.0.1'], 'localhost'),
@@ -296,6 +296,13 @@ final class UrlPolicyTest extends TestCase
         self::assertFalse($policy->allowsPrivateHost('localhost'));
     }
 
+    public function testFetchPolicyNormalizesContentTypes(): void
+    {
+        $policy = new FetchPolicy(allowedContentTypes: [' Text/HTML ', 'application/xhtml+xml']);
+
+        self::assertSame(['text/html', 'application/xhtml+xml'], $policy->allowedContentTypes);
+    }
+
     public function testSystemHostResolverReturnsIpLiterals(): void
     {
         $resolver = new SystemHostResolver();
@@ -320,7 +327,7 @@ final class UrlPolicyTest extends TestCase
         $requests = [];
         $options = [];
         $client = $this->getRedirectingClient(
-            [new Response(302, ['Location' => 'http://internal.example.com/']), new Response(200)],
+            [new Response(302, ['Location' => 'http://internal.example.com/']), new Response(200, ['Content-Type' => 'text/html'])],
             $requests,
             $options,
             ['example.com' => ['93.184.216.34'], 'internal.example.com' => ['10.0.0.1']]
@@ -369,7 +376,7 @@ final class UrlPolicyTest extends TestCase
             [
                 new Response(301, ['Location' => '/first']),
                 new Response(302, ['Location' => 'second?x=1']),
-                new Response(200, [], 'ok'),
+                new Response(200, ['Content-Type' => 'text/html'], 'ok'),
             ],
             $requests,
             $options
@@ -393,7 +400,7 @@ final class UrlPolicyTest extends TestCase
         $requests = [];
         $options = [];
         $client = $this->getRedirectingClient(
-            [new Response(302, ['Location' => 'http://other.example.com/']), new Response(200)],
+            [new Response(302, ['Location' => 'http://other.example.com/']), new Response(200, ['Content-Type' => 'text/html'])],
             $requests,
             $options,
             [
@@ -414,7 +421,7 @@ final class UrlPolicyTest extends TestCase
         $requests = [];
         $options = [];
         $client = $this->getRedirectingClient(
-            [new Response(302, ['Location' => 'http://other.example.com/']), new Response(200)],
+            [new Response(302, ['Location' => 'http://other.example.com/']), new Response(200, ['Content-Type' => 'text/html'])],
             $requests,
             $options,
             [
@@ -438,7 +445,7 @@ final class UrlPolicyTest extends TestCase
         $requests = [];
         $options = [];
         $client = $this->getRedirectingClient(
-            [new Response(302, ['Location' => '/next']), new Response(200)],
+            [new Response(302, ['Location' => '/next']), new Response(200, ['Content-Type' => 'text/html'])],
             $requests,
             $options
         );
@@ -456,7 +463,7 @@ final class UrlPolicyTest extends TestCase
         $requests = [];
         $options = [];
         $client = $this->getRedirectingClient(
-            [new Response(302, ['Location' => 'ftp://example.com/file']), new Response(200)],
+            [new Response(302, ['Location' => 'ftp://example.com/file']), new Response(200, ['Content-Type' => 'text/html'])],
             $requests,
             $options
         );
@@ -475,7 +482,7 @@ final class UrlPolicyTest extends TestCase
         $requests = [];
         $options = [];
         $client = $this->getRedirectingClient(
-            [new Response(302, ['Location' => 'http://user:pass@example.com/']), new Response(200)],
+            [new Response(302, ['Location' => 'http://user:pass@example.com/']), new Response(200, ['Content-Type' => 'text/html'])],
             $requests,
             $options
         );
@@ -522,7 +529,7 @@ final class UrlPolicyTest extends TestCase
     {
         $requests = [];
         $options = [];
-        $client = $this->getRedirectingClient([new Response(200)], $requests, $options);
+        $client = $this->getRedirectingClient([new Response(200, ['Content-Type' => 'text/html'])], $requests, $options);
 
         $client->get('http://example.com/');
 
@@ -535,7 +542,7 @@ final class UrlPolicyTest extends TestCase
         $requests = [];
         $options = [];
         $client = $this->getRedirectingClient(
-            [new Response(200)],
+            [new Response(200, ['Content-Type' => 'text/html'])],
             $requests,
             $options,
             fetchPolicy: new FetchPolicy(connectTimeout: 2.0, totalTimeout: 3.0)
@@ -551,7 +558,7 @@ final class UrlPolicyTest extends TestCase
     {
         $requests = [];
         $options = [];
-        $client = $this->getRedirectingClient([new Response(200), new Response(200)], $requests, $options);
+        $client = $this->getRedirectingClient([new Response(200, ['Content-Type' => 'text/html']), new Response(200, ['Content-Type' => 'text/html'])], $requests, $options);
 
         $client->get('http://example.com/', ['timeout' => 1.5]);
         $client->get('http://example.com/', ['timeout' => 30]);
@@ -564,7 +571,7 @@ final class UrlPolicyTest extends TestCase
     {
         $requests = [];
         $options = [];
-        $client = $this->getRedirectingClient([new Response(200)], $requests, $options);
+        $client = $this->getRedirectingClient([new Response(200, ['Content-Type' => 'text/html'])], $requests, $options);
 
         $client->get('http://example.com/', ['timeout' => 0]);
 
@@ -656,7 +663,7 @@ final class UrlPolicyTest extends TestCase
         $requests = [];
         $options = [];
         $client = $this->getRedirectingClient(
-            [new Response(200, [], new PumpStream(static fn (int $length): string => str_repeat('a', 4)))],
+            [new Response(200, ['Content-Type' => 'text/html'], new PumpStream(static fn (int $length): string => str_repeat('a', 4)))],
             $requests,
             $options,
             fetchPolicy: new FetchPolicy(maxBodyBytes: 10)
@@ -677,7 +684,7 @@ final class UrlPolicyTest extends TestCase
         $requests = [];
         $options = [];
         $client = $this->getRedirectingClient(
-            [new Response(200, [], 'abcdefghij')],
+            [new Response(200, ['Content-Type' => 'text/html'], 'abcdefghij')],
             $requests,
             $options,
             fetchPolicy: new FetchPolicy(maxBodyBytes: 10)
@@ -693,7 +700,7 @@ final class UrlPolicyTest extends TestCase
         $requests = [];
         $options = [];
         $client = $this->getRedirectingClient(
-            [new Response(200, [], new PumpStream(static fn (int $length): string => str_repeat('a', 4)))],
+            [new Response(200, ['Content-Type' => 'text/html'], new PumpStream(static fn (int $length): string => str_repeat('a', 4)))],
             $requests,
             $options,
             fetchPolicy: new FetchPolicy(maxBodyBytes: 10)
@@ -705,6 +712,150 @@ final class UrlPolicyTest extends TestCase
         } catch (HttpException $e) {
             self::assertSame(ErrorCode::HTTP_RESPONSE_TOO_LARGE, $e->errorCode());
         }
+    }
+
+    public function testClientAcceptsTheAllowedContentTypes(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [
+                new Response(200, ['Content-Type' => 'text/html; charset=utf-8']),
+                new Response(200, ['Content-Type' => 'Application/XHTML+XML']),
+            ],
+            $requests,
+            $options
+        );
+
+        $html = $client->get('http://example.com/');
+        self::assertSame(200, $html->getStatusCode());
+        $xhtml = $client->get('http://example.com/');
+        self::assertSame(200, $xhtml->getStatusCode());
+    }
+
+    public function testClientRejectsUnsupportedContentType(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(200, ['Content-Type' => 'application/json'])],
+            $requests,
+            $options
+        );
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected HttpException for an unsupported content type.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_UNSUPPORTED_CONTENT_TYPE, $e->errorCode());
+        }
+    }
+
+    public function testClientRejectsMissingContentType(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient([new Response(200)], $requests, $options);
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected HttpException for a missing content type.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_UNSUPPORTED_CONTENT_TYPE, $e->errorCode());
+        }
+    }
+
+    public function testClientRejectsNonSuccessStatus(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(404, ['Content-Type' => 'text/html'])],
+            $requests,
+            $options
+        );
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected HttpException for a 404 response.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_RESPONSE_STATUS, $e->errorCode());
+            self::assertStringContainsString('404', $e->getMessage());
+        }
+    }
+
+    public function testClientReportsStatusBeforeContentType(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(500, ['Content-Type' => 'application/json'])],
+            $requests,
+            $options
+        );
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected HttpException for a 500 response.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_RESPONSE_STATUS, $e->errorCode());
+        }
+    }
+
+    public function testClientChecksContentTypeAfterRedirects(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(302, ['Location' => '/data.json']), new Response(200, ['Content-Type' => 'application/json'])],
+            $requests,
+            $options
+        );
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected HttpException for a redirected non-HTML response.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_UNSUPPORTED_CONTENT_TYPE, $e->errorCode());
+        }
+        self::assertCount(2, $requests);
+    }
+
+    public function testPerRequestFetchPolicyOverridesContentTypes(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(200, ['Content-Type' => 'text/plain'])],
+            $requests,
+            $options
+        );
+
+        $response = $client->get('http://example.com/', [
+            'fetch_policy' => new FetchPolicy(allowedContentTypes: ['text/plain']),
+        ]);
+
+        self::assertSame(200, $response->getStatusCode());
+    }
+
+    public function testPerRequestFetchPolicyReplacesTheClientPolicy(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(302, ['Location' => '/one']), new Response(200, ['Content-Type' => 'text/html'])],
+            $requests,
+            $options,
+            fetchPolicy: new FetchPolicy(maxRedirects: 5)
+        );
+
+        try {
+            $client->get('http://example.com/', ['fetch_policy' => new FetchPolicy(maxRedirects: 0)]);
+            self::fail('Expected HttpException when the per-request redirect cap is exceeded.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_REDIRECT_POLICY, $e->errorCode());
+        }
+        self::assertCount(1, $requests);
     }
 
     /**
@@ -736,7 +887,7 @@ final class UrlPolicyTest extends TestCase
                     $response = array_shift($queue);
 
                     return new FulfilledPromise(
-                        $response instanceof ResponseInterface ? $response : new Response(200)
+                        $response instanceof ResponseInterface ? $response : new Response(200, ['Content-Type' => 'text/html'])
                     );
                 };
             }

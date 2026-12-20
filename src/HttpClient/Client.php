@@ -19,6 +19,7 @@ use GuzzleHttp\Psr7\UriComparator;
 use GuzzleHttp\Psr7\UriResolver;
 use GuzzleHttp\Psr7\Utils;
 use GuzzleHttp\RedirectMiddleware;
+use InvalidArgumentException;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
@@ -34,6 +35,8 @@ use SeoAnalyzer\HttpClient\Exception\InputException;
  *     timeout?: float|int,
  *     connect_timeout?: float|int,
  *     allow_redirects?: bool|array{track_redirects?: bool, max?: int, strict?: bool},
+ *     http_errors?: bool,
+ *     fetch_policy?: FetchPolicy,
  *     sink?: StreamInterface,
  *     curl?: array<int|string, mixed>
  * }
@@ -135,6 +138,11 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
     {
         $followRedirects = ($options['allow_redirects'] ?? true) !== false;
         unset($options['allow_redirects']);
+        $fetchPolicy = $options['fetch_policy'] ?? $this->fetchPolicy;
+        unset($options['fetch_policy']);
+        if (!$fetchPolicy instanceof FetchPolicy) {
+            throw new InvalidArgumentException('The fetch policy option must be a FetchPolicy instance.');
+        }
         $headers = $options['headers'] ?? [];
         $history = [];
         $statusHistory = [];
@@ -142,10 +150,13 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
 
         for ($redirects = 0;; $redirects++) {
             $parsedUrl = self::assertAllowedUrl($currentUrl);
-            $requestOptions = $this->withFetchLimits($options);
+            $requestOptions = $this->withFetchLimits($options, $fetchPolicy);
             $requestOptions['headers'] = $headers + self::DEFAULT_OPTIONS['headers'];
-            $requestOptions = $this->withDestinationOptions($parsedUrl, $requestOptions);
+            $requestOptions = $this->withDestinationOptions($parsedUrl, $requestOptions, $fetchPolicy);
             $requestOptions['allow_redirects'] = false;
+            // Non-2xx responses are classified by assertTerminalResponse, not
+            // by Guzzle's http_errors middleware.
+            $requestOptions['http_errors'] = false;
             try {
                 $response = $this->httpClient->request(
                     'GET',
@@ -155,15 +166,16 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
             } catch (GuzzleException $e) {
                 throw self::translateGuzzleException($e);
             }
-            $response = $this->limitResponseBody($response);
+            $response = $this->limitResponseBody($response, $fetchPolicy);
 
             $location = $response->getHeaderLine('Location');
             if (!$followRedirects || !self::isRedirectStatusCode($response->getStatusCode()) || $location === '') {
+                self::assertTerminalResponse($response, $fetchPolicy);
                 return self::withRedirectHistory($response, $history, $statusHistory);
             }
-            if ($redirects >= $this->fetchPolicy->maxRedirects) {
+            if ($redirects >= $fetchPolicy->maxRedirects) {
                 throw new HttpException(
-                    sprintf('Too many redirects (maximum %d).', $this->fetchPolicy->maxRedirects),
+                    sprintf('Too many redirects (maximum %d).', $fetchPolicy->maxRedirects),
                     ErrorCode::HTTP_REDIRECT_POLICY
                 );
             }
@@ -187,11 +199,11 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
      * @param RequestOptions $options
      * @return RequestOptions
      */
-    private function withFetchLimits(array $options): array
+    private function withFetchLimits(array $options, FetchPolicy $fetchPolicy): array
     {
-        $options['connect_timeout'] = $this->fetchPolicy->connectTimeout;
-        $options['timeout'] = self::capTimeout($options['timeout'] ?? null, $this->fetchPolicy->totalTimeout);
-        $options['sink'] = $this->createLimitedSink();
+        $options['connect_timeout'] = $fetchPolicy->connectTimeout;
+        $options['timeout'] = self::capTimeout($options['timeout'] ?? null, $fetchPolicy->totalTimeout);
+        $options['sink'] = $this->createLimitedSink($fetchPolicy->maxBodyBytes);
 
         return $options;
     }
@@ -214,9 +226,9 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
      * Wraps the response sink so cURL aborts the transfer once the limit is
      * exceeded; the bytes counted are post-decompression.
      */
-    private function createLimitedSink(): StreamInterface
+    private function createLimitedSink(int $maxBytes): StreamInterface
     {
-        return new class (Utils::streamFor(Utils::tryFopen('php://temp', 'w+')), $this->fetchPolicy->maxBodyBytes) implements StreamInterface {
+        return new class (Utils::streamFor(Utils::tryFopen('php://temp', 'w+')), $maxBytes) implements StreamInterface {
             use StreamDecoratorTrait;
 
             private StreamInterface $stream;
@@ -250,9 +262,9 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
      * the handler buffered the whole response instead of writing through the
      * limited sink.
      */
-    private function limitResponseBody(ResponseInterface $response): ResponseInterface
+    private function limitResponseBody(ResponseInterface $response, FetchPolicy $fetchPolicy): ResponseInterface
     {
-        $maxBytes = $this->fetchPolicy->maxBodyBytes;
+        $maxBytes = $fetchPolicy->maxBodyBytes;
         $declaredLength = $response->getHeaderLine('Content-Length');
         $body = $response->getBody();
         $bodySize = $body->getSize();
@@ -307,6 +319,35 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
                 );
             }
         });
+    }
+
+    /**
+     * Rejects terminal responses that are neither successful nor a redirect
+     * handed back to the caller, then enforces the content-type allowlist.
+     *
+     * Redirects reach this point on purpose when following is disabled or the
+     * response carries no Location header; their body is not analyzed, so the
+     * content-type policy does not apply to them.
+     */
+    private static function assertTerminalResponse(ResponseInterface $response, FetchPolicy $fetchPolicy): void
+    {
+        $statusCode = $response->getStatusCode();
+        if (self::isRedirectStatusCode($statusCode)) {
+            return;
+        }
+        if ($statusCode < 200 || $statusCode >= 300) {
+            throw new HttpException(
+                sprintf('Unexpected HTTP status code: %d.', $statusCode),
+                ErrorCode::HTTP_RESPONSE_STATUS
+            );
+        }
+        $contentType = strtolower(trim(explode(';', $response->getHeaderLine('Content-Type'), 2)[0]));
+        if (!in_array($contentType, $fetchPolicy->allowedContentTypes, true)) {
+            throw new HttpException(
+                sprintf('Unsupported content type: "%s".', $contentType === '' ? 'missing' : $contentType),
+                ErrorCode::HTTP_UNSUPPORTED_CONTENT_TYPE
+            );
+        }
     }
 
     private static function translateGuzzleException(GuzzleException $e): HttpException
@@ -417,7 +458,7 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
      * @return RequestOptions
      * @throws HttpException
      */
-    private function withDestinationOptions(array $parsedUrl, array $options): array
+    private function withDestinationOptions(array $parsedUrl, array $options, FetchPolicy $fetchPolicy): array
     {
         $host = strtolower(trim($parsedUrl['host'], '[]'));
         $addresses = $this->hostResolver->resolve($host);
@@ -428,7 +469,7 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
             );
         }
 
-        $privateHostAllowed = $this->fetchPolicy->allowsPrivateHost($host);
+        $privateHostAllowed = $fetchPolicy->allowsPrivateHost($host);
         foreach ($addresses as $address) {
             if (filter_var($address, FILTER_VALIDATE_IP) === false) {
                 throw new HttpException(

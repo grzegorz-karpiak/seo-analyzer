@@ -49,7 +49,7 @@ final class FetchPolicy
             throw new InvalidArgumentException('At least one content type must be allowed.');
         }
         foreach ($allowedContentTypes as $contentType) {
-            if ($contentType === '') {
+            if (trim($contentType) === '') {
                 throw new InvalidArgumentException('Allowed content types must not be empty strings.');
             }
         }
@@ -58,7 +58,11 @@ final class FetchPolicy
                 throw new InvalidArgumentException('Allowed private hosts must not be empty strings.');
             }
         }
-        $this->allowedContentTypes = array_values($allowedContentTypes);
+        // Media types are case-insensitive; keep them normalized for comparison.
+        $this->allowedContentTypes = array_values(array_map(
+            static fn (string $contentType): string => strtolower(trim($contentType)),
+            $allowedContentTypes
+        ));
         $this->allowedPrivateHosts = array_map(
             self::normalizeHost(...),
             array_values($allowedPrivateHosts)

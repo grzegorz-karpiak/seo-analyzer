@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\TestCase;
 
+use GuzzleHttp\Psr7\Response;
 use InvalidArgumentException;
+use Psr\Http\Message\ResponseInterface;
 use SeoAnalyzer\Analyzer;
 use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
+use SeoAnalyzer\HttpClient\FetchPolicy;
 use SeoAnalyzer\Metric\AbstractMetric;
 use SeoAnalyzer\Page;
 use Tests\TestCase;
@@ -158,5 +161,47 @@ final class AnalyzerTest extends TestCase
         foreach ($analyzer->getMetrics() as $metric) {
             self::assertInstanceOf(AbstractMetric::class, $metric);
         }
+    }
+
+    public function testAnalyzeUrlFetchesFilesWithARelaxedContentTypePolicy(): void
+    {
+        $requests = [];
+        $clientMock = $this->createMock(ClientInterface::class);
+        $clientMock->method('get')->willReturnCallback(
+            static function (string $url, array $options = []) use (&$requests): ResponseInterface {
+                $requests[$url] = $options;
+                return new Response(200, ['Content-Type' => 'text/html'], '<html lang="en"></html>');
+            }
+        );
+
+        (new Analyzer(null, $clientMock))->analyzeUrl('http://www.example.org');
+
+        $robots = $requests['http://www.example.org/robots.txt'] ?? null;
+        self::assertIsArray($robots);
+        $policy = $robots['fetch_policy'] ?? null;
+        if (!$policy instanceof FetchPolicy) {
+            self::fail('Expected the robots fetch to carry a FetchPolicy.');
+        }
+        self::assertSame(['text/plain', 'application/xml', 'text/xml'], $policy->allowedContentTypes);
+        $pageOptions = $requests['http://www.example.org'] ?? [];
+        self::assertArrayNotHasKey('fetch_policy', $pageOptions);
+    }
+
+    public function testAnalyzeUrlSurvivesRejectedFileFetches(): void
+    {
+        $clientMock = $this->createMock(ClientInterface::class);
+        $clientMock->method('get')->willReturnCallback(
+            static function (string $url): ResponseInterface {
+                if (str_ends_with($url, 'robots.txt') || str_ends_with($url, 'sitemap.xml')) {
+                    throw new HttpException('Unsupported content type', ErrorCode::HTTP_UNSUPPORTED_CONTENT_TYPE);
+                }
+                return new Response(200, ['Content-Type' => 'text/html'], '<html lang="en"></html>');
+            }
+        );
+
+        $analyzer = new Analyzer(null, $clientMock);
+        $results = $analyzer->analyzeUrl('http://www.example.org');
+
+        self::assertCount(count($analyzer->getMetrics()), $results);
     }
 }
