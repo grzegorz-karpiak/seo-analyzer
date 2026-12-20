@@ -6,6 +6,7 @@ namespace SeoAnalyzer\HttpClient;
 
 use Psr\Http\Message\ResponseInterface;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
+use SeoAnalyzer\HttpClient\Exception\InputException;
 
 interface ClientInterface
 {
@@ -18,6 +19,7 @@ interface ClientInterface
      * } $options Request options, overriding the defaults.
      * @return ResponseInterface
      * @throws HttpException
+     * @throws InputException When the URL is not an absolute http/https URL without credentials.
      */
     public function get(string $url, array $options = []): ResponseInterface;
 }

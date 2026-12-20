@@ -8,7 +8,9 @@ use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
 use SeoAnalyzer\HttpClient\Client;
 use SeoAnalyzer\HttpClient\ClientInterface;
+use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
+use SeoAnalyzer\HttpClient\Exception\InputException;
 use SeoAnalyzer\HttpClient\RedirectHistoryAwareInterface;
 use SeoAnalyzer\Metric\KeywordBasedMetricInterface;
 use SeoAnalyzer\Metric\MetricFactory;
@@ -99,25 +101,69 @@ class Page
      */
     protected function setUpUrl(string $url): string
     {
-        $parsedUrl = parse_url($url);
-        if ($parsedUrl === false || !isset($parsedUrl['scheme'])) {
-            $url = 'http://' . $url;
-            $parsedUrl = parse_url($url);
-        }
-        if ($parsedUrl === false || !isset($parsedUrl['host'])) {
-            throw new InvalidArgumentException(sprintf('Invalid URL: "%s".', $url));
-        }
+        $url = $this->normalizeUrl($url);
+        $parsedUrl = $this->parseAllowedUrl($url);
         $this->setFactor(Factor::URL_PARSED, $parsedUrl);
 
-        $scheme = $parsedUrl['scheme'] ?? 'http';
-        if (strcasecmp($scheme, 'https') === 0) {
+        if (strcasecmp($parsedUrl['scheme'], 'https') === 0) {
             $this->setFactor(Factor::SSL, true);
         }
         $this->setFactor(
             Factor::URL_LENGTH,
-            mb_strlen(($parsedUrl['host'] ?? '') . ($parsedUrl['path'] ?? ''))
+            mb_strlen($parsedUrl['host'] . ($parsedUrl['path'] ?? ''))
         );
         return $url;
+    }
+
+    /**
+     * Adds the default http scheme to a URL given without one.
+     *
+     * @param string $url
+     * @return string URL with a scheme
+     */
+    private function normalizeUrl(string $url): string
+    {
+        $parsedUrl = parse_url($url);
+        if ($parsedUrl !== false && isset($parsedUrl['scheme'])) {
+            return $url;
+        }
+        // Keep a malformed absolute URL untouched so validation reports it
+        // instead of turning "http://" into "http://http://".
+        if (preg_match('/^[a-z][a-z0-9+.-]*:\/\//i', $url) === 1) {
+            return $url;
+        }
+        return 'http://' . $url;
+    }
+
+    /**
+     * Parses a URL, allowing only http/https schemes and rejecting credentials.
+     *
+     * @param string $url
+     * @return array{scheme: string, host: string, port?: int, path?: string, query?: string, fragment?: string}
+     * @throws InputException
+     */
+    private function parseAllowedUrl(string $url): array
+    {
+        $parsedUrl = parse_url($url);
+        if ($parsedUrl === false || !isset($parsedUrl['scheme'])) {
+            throw new InputException(sprintf('Invalid URL: "%s".', $url), ErrorCode::INPUT_INVALID_URL);
+        }
+        if (!in_array(strtolower($parsedUrl['scheme']), ['http', 'https'], true)) {
+            throw new InputException(
+                sprintf('URL scheme not allowed: "%s".', $url),
+                ErrorCode::INPUT_SCHEME_NOT_ALLOWED
+            );
+        }
+        if (isset($parsedUrl['user']) || isset($parsedUrl['pass'])) {
+            throw new InputException(
+                'URL credentials are not allowed.',
+                ErrorCode::INPUT_CREDENTIALS_NOT_ALLOWED
+            );
+        }
+        if (!isset($parsedUrl['host']) || $parsedUrl['host'] === '') {
+            throw new InputException(sprintf('Invalid URL: "%s".', $url), ErrorCode::INPUT_INVALID_URL);
+        }
+        return $parsedUrl;
     }
 
     /**
