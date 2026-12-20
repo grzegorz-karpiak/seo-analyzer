@@ -219,8 +219,15 @@ class Page
             $loadTime = microtime(true) - $startTime;
             $redirects = $this->getRedirectHistory($response);
             $redirect = $redirects !== [] ? end($redirects) : null;
+            $body = $response->getBody();
+            try {
+                $content = $body->getContents();
+            } finally {
+                // Release the connection even when the size limit aborts the read.
+                $body->close();
+            }
             return [
-                'content' => $response->getBody()->getContents(),
+                'content' => $content,
                 'time' => round($loadTime, 4),
                 'redirect' => is_string($redirect) ? $redirect : null
             ];

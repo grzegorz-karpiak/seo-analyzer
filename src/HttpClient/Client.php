@@ -5,18 +5,25 @@ declare(strict_types=1);
 namespace SeoAnalyzer\HttpClient;
 
 use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\Exception\ConnectTimeoutException;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
+use GuzzleHttp\Exception\ResponseTimeoutException;
 use GuzzleHttp\Handler\CurlHandler;
 use GuzzleHttp\Handler\CurlMultiHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Psr7\StreamDecoratorTrait;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriComparator;
 use GuzzleHttp\Psr7\UriResolver;
+use GuzzleHttp\Psr7\Utils;
 use GuzzleHttp\RedirectMiddleware;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\StreamInterface;
 use ReflectionProperty;
+use RuntimeException;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
@@ -25,7 +32,9 @@ use SeoAnalyzer\HttpClient\Exception\InputException;
  * @phpstan-type RequestOptions array{
  *     headers?: array<string, string>,
  *     timeout?: float|int,
+ *     connect_timeout?: float|int,
  *     allow_redirects?: bool|array{track_redirects?: bool, max?: int, strict?: bool},
+ *     sink?: StreamInterface,
  *     curl?: array<int|string, mixed>
  * }
  * @phpstan-type RequestHandler callable(RequestInterface, array<array-key, mixed>): PromiseInterface<ResponseInterface, mixed>
@@ -38,7 +47,6 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
         'headers' => [
             'User-Agent' => self::USER_AGENT
         ],
-        'timeout' => 10
     ];
 
     /**
@@ -134,7 +142,7 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
 
         for ($redirects = 0;; $redirects++) {
             $parsedUrl = self::assertAllowedUrl($currentUrl);
-            $requestOptions = $options;
+            $requestOptions = $this->withFetchLimits($options);
             $requestOptions['headers'] = $headers + self::DEFAULT_OPTIONS['headers'];
             $requestOptions = $this->withDestinationOptions($parsedUrl, $requestOptions);
             $requestOptions['allow_redirects'] = false;
@@ -145,12 +153,9 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
                     $requestOptions + self::DEFAULT_OPTIONS
                 );
             } catch (GuzzleException $e) {
-                throw new HttpException(
-                    'Error getting url: ' . $e->getMessage(),
-                    ErrorCode::HTTP_NETWORK_FAILURE,
-                    $e
-                );
+                throw self::translateGuzzleException($e);
             }
+            $response = $this->limitResponseBody($response);
 
             $location = $response->getHeaderLine('Location');
             if (!$followRedirects || !self::isRedirectStatusCode($response->getStatusCode()) || $location === '') {
@@ -173,6 +178,156 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
             }
             $currentUrl = $nextUrl;
         }
+    }
+
+    /**
+     * Applies the fetch policy to a request: capped timeouts and a sink that
+     * aborts the transfer once the response body limit is exceeded.
+     *
+     * @param RequestOptions $options
+     * @return RequestOptions
+     */
+    private function withFetchLimits(array $options): array
+    {
+        $options['connect_timeout'] = $this->fetchPolicy->connectTimeout;
+        $options['timeout'] = self::capTimeout($options['timeout'] ?? null, $this->fetchPolicy->totalTimeout);
+        $options['sink'] = $this->createLimitedSink();
+
+        return $options;
+    }
+
+    /**
+     * A caller may tighten a timeout but never exceed the policy.
+     *
+     * Guzzle treats 0 as "no timeout", so it is not a usable override.
+     */
+    private static function capTimeout(mixed $requested, float $limit): float
+    {
+        if ((!is_int($requested) && !is_float($requested)) || $requested <= 0) {
+            return $limit;
+        }
+
+        return min((float) $requested, $limit);
+    }
+
+    /**
+     * Wraps the response sink so cURL aborts the transfer once the limit is
+     * exceeded; the bytes counted are post-decompression.
+     */
+    private function createLimitedSink(): StreamInterface
+    {
+        return new class (Utils::streamFor(Utils::tryFopen('php://temp', 'w+')), $this->fetchPolicy->maxBodyBytes) implements StreamInterface {
+            use StreamDecoratorTrait;
+
+            private StreamInterface $stream;
+
+            private int $writtenBytes = 0;
+
+            public function __construct(StreamInterface $stream, private readonly int $maxBytes)
+            {
+                $this->stream = $stream;
+            }
+
+            public function write(string $string): int
+            {
+                $length = strlen($string);
+                if ($this->writtenBytes + $length > $this->maxBytes) {
+                    throw new HttpException(
+                        sprintf('Response body exceeds the %d-byte limit.', $this->maxBytes),
+                        ErrorCode::HTTP_RESPONSE_TOO_LARGE
+                    );
+                }
+                $written = $this->stream->write($string);
+                $this->writtenBytes += $written;
+
+                return $written;
+            }
+        };
+    }
+
+    /**
+     * Caps the bytes a consumer can read from the response body, including when
+     * the handler buffered the whole response instead of writing through the
+     * limited sink.
+     */
+    private function limitResponseBody(ResponseInterface $response): ResponseInterface
+    {
+        $maxBytes = $this->fetchPolicy->maxBodyBytes;
+        $declaredLength = $response->getHeaderLine('Content-Length');
+        $body = $response->getBody();
+        $bodySize = $body->getSize();
+        if (
+            ($declaredLength !== '' && ctype_digit($declaredLength) && (int) $declaredLength > $maxBytes)
+            || ($bodySize !== null && $bodySize > $maxBytes)
+        ) {
+            throw new HttpException(
+                sprintf('Response body exceeds the %d-byte limit.', $maxBytes),
+                ErrorCode::HTTP_RESPONSE_TOO_LARGE
+            );
+        }
+
+        return $response->withBody(new class ($body, $maxBytes) implements StreamInterface {
+            use StreamDecoratorTrait;
+
+            private StreamInterface $stream;
+
+            private int $readBytes = 0;
+
+            public function __construct(StreamInterface $stream, private readonly int $maxBytes)
+            {
+                $this->stream = $stream;
+            }
+
+            public function read(int $length): string
+            {
+                if ($length < 0) {
+                    throw new RuntimeException('Length parameter cannot be negative');
+                }
+                $remaining = $this->maxBytes - $this->readBytes;
+                if ($remaining <= 0) {
+                    if ($this->stream->eof()) {
+                        return '';
+                    }
+                    throw $this->tooLarge();
+                }
+                $chunk = $this->stream->read(min($length, $remaining + 1));
+                $this->readBytes += strlen($chunk);
+                if ($this->readBytes > $this->maxBytes) {
+                    throw $this->tooLarge();
+                }
+
+                return $chunk;
+            }
+
+            private function tooLarge(): HttpException
+            {
+                return new HttpException(
+                    sprintf('Response body exceeds the %d-byte limit.', $this->maxBytes),
+                    ErrorCode::HTTP_RESPONSE_TOO_LARGE
+                );
+            }
+        });
+    }
+
+    private static function translateGuzzleException(GuzzleException $e): HttpException
+    {
+        for ($previous = $e->getPrevious(); $previous !== null; $previous = $previous->getPrevious()) {
+            if ($previous instanceof HttpException && $previous->errorCode() === ErrorCode::HTTP_RESPONSE_TOO_LARGE) {
+                return $previous;
+            }
+        }
+        if (self::isTimeout($e)) {
+            return new HttpException('Error getting url: ' . $e->getMessage(), ErrorCode::HTTP_TIMEOUT, $e);
+        }
+
+        return new HttpException('Error getting url: ' . $e->getMessage(), ErrorCode::HTTP_NETWORK_FAILURE, $e);
+    }
+
+    private static function isTimeout(GuzzleException $e): bool
+    {
+        return $e instanceof ConnectTimeoutException
+            || $e instanceof NetworkTimeoutException
+            || $e instanceof ResponseTimeoutException;
     }
 
     private static function isRedirectStatusCode(int $statusCode): bool

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\TestCase;
 
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
 use GuzzleHttp\Handler\CurlHandler;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\FulfilledPromise;
+use GuzzleHttp\Psr7\PumpStream;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\RequestInterface;
@@ -513,6 +516,195 @@ final class UrlPolicyTest extends TestCase
 
         self::assertSame(302, $response->getStatusCode());
         self::assertCount(1, $requests);
+    }
+
+    public function testClientAppliesFetchPolicyTimeouts(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient([new Response(200)], $requests, $options);
+
+        $client->get('http://example.com/');
+
+        self::assertSame(5.0, $options[0]['connect_timeout']);
+        self::assertSame(10.0, $options[0]['timeout']);
+    }
+
+    public function testClientAppliesCustomFetchPolicyTimeouts(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(200)],
+            $requests,
+            $options,
+            fetchPolicy: new FetchPolicy(connectTimeout: 2.0, totalTimeout: 3.0)
+        );
+
+        $client->get('http://example.com/');
+
+        self::assertSame(2.0, $options[0]['connect_timeout']);
+        self::assertSame(3.0, $options[0]['timeout']);
+    }
+
+    public function testCallerCanOnlyTightenTheTotalTimeout(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient([new Response(200), new Response(200)], $requests, $options);
+
+        $client->get('http://example.com/', ['timeout' => 1.5]);
+        $client->get('http://example.com/', ['timeout' => 30]);
+
+        self::assertSame(1.5, $options[0]['timeout']);
+        self::assertSame(10.0, $options[1]['timeout']);
+    }
+
+    public function testZeroTimeoutDoesNotDisableThePolicy(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient([new Response(200)], $requests, $options);
+
+        $client->get('http://example.com/', ['timeout' => 0]);
+
+        self::assertSame(10.0, $options[0]['timeout']);
+    }
+
+    public function testClientMapsTimeoutToTimeoutErrorCode(): void
+    {
+        $handlerStack = HandlerStack::create(new CurlHandler());
+        $handlerStack->push(
+            static fn (callable $handler): callable => static function (
+                RequestInterface $request,
+                array $requestOptions
+            ): never {
+                throw new NetworkTimeoutException('cURL error 28: Operation timed out', $request);
+            }
+        );
+        $client = new Client($handlerStack, $this->getResolverMock(['93.184.216.34']));
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected HttpException for a timeout.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_TIMEOUT, $e->errorCode());
+        }
+    }
+
+    public function testClientKeepsNetworkFailureForOtherTransportErrors(): void
+    {
+        $handlerStack = HandlerStack::create(new CurlHandler());
+        $handlerStack->push(
+            static fn (callable $handler): callable => static function (
+                RequestInterface $request,
+                array $requestOptions
+            ): never {
+                throw new ConnectException('cURL error 7: Connection refused', $request);
+            }
+        );
+        $client = new Client($handlerStack, $this->getResolverMock(['93.184.216.34']));
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected HttpException for a transport error.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_NETWORK_FAILURE, $e->errorCode());
+        }
+    }
+
+    public function testClientRejectsADeclaredOversizedBody(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(200, ['Content-Length' => '11'], 'short')],
+            $requests,
+            $options,
+            fetchPolicy: new FetchPolicy(maxBodyBytes: 10)
+        );
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected HttpException for a declared oversized body.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_RESPONSE_TOO_LARGE, $e->errorCode());
+        }
+    }
+
+    public function testClientRejectsABufferedOversizedBody(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(200, [], str_repeat('a', 11))],
+            $requests,
+            $options,
+            fetchPolicy: new FetchPolicy(maxBodyBytes: 10)
+        );
+
+        try {
+            $client->get('http://example.com/');
+            self::fail('Expected HttpException for a buffered oversized body.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_RESPONSE_TOO_LARGE, $e->errorCode());
+        }
+    }
+
+    public function testClientStopsReadingAnOversizedStreamedBody(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(200, [], new PumpStream(static fn (int $length): string => str_repeat('a', 4)))],
+            $requests,
+            $options,
+            fetchPolicy: new FetchPolicy(maxBodyBytes: 10)
+        );
+
+        $response = $client->get('http://example.com/');
+
+        try {
+            $response->getBody()->getContents();
+            self::fail('Expected HttpException while reading an oversized streamed body.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_RESPONSE_TOO_LARGE, $e->errorCode());
+        }
+    }
+
+    public function testClientAllowsABodyAtTheLimit(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(200, [], 'abcdefghij')],
+            $requests,
+            $options,
+            fetchPolicy: new FetchPolicy(maxBodyBytes: 10)
+        );
+
+        $response = $client->get('http://example.com/');
+
+        self::assertSame('abcdefghij', $response->getBody()->getContents());
+    }
+
+    public function testPageRejectsAnOversizedStreamedBody(): void
+    {
+        $requests = [];
+        $options = [];
+        $client = $this->getRedirectingClient(
+            [new Response(200, [], new PumpStream(static fn (int $length): string => str_repeat('a', 4)))],
+            $requests,
+            $options,
+            fetchPolicy: new FetchPolicy(maxBodyBytes: 10)
+        );
+
+        try {
+            new Page('http://example.com/', null, $client);
+            self::fail('Expected HttpException from Page for an oversized body.');
+        } catch (HttpException $e) {
+            self::assertSame(ErrorCode::HTTP_RESPONSE_TOO_LARGE, $e->errorCode());
+        }
     }
 
     /**
