@@ -12,6 +12,7 @@ use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
 use SeoAnalyzer\HttpClient\RedirectHistoryAwareInterface;
+use SeoAnalyzer\Metric\AbstractMetric;
 use SeoAnalyzer\Metric\KeywordBasedMetricInterface;
 use SeoAnalyzer\Metric\MetricFactory;
 use SeoAnalyzer\Parser\Parser;
@@ -25,6 +26,11 @@ class Page
     public const IMPACT = 'impact';
     public const TEXT = 'text';
     public const HEADERS = 'headers';
+
+    /**
+     * Factors that only exist when the page was fetched over HTTP.
+     */
+    private const TRANSPORT_FACTORS = [Factor::SSL, Factor::REDIRECT, Factor::URL_LENGTH, Factor::LOAD_TIME];
 
     /**
      * @var string|null URL of web page
@@ -435,7 +441,11 @@ class Page
             if (!is_string($factor) || !is_string($metric)) {
                 continue;
             }
-            $metricObject = MetricFactory::get('page.' . $metric, $this->getFactor($factor));
+            $value = $this->getFactor($factor);
+            if ($this->url === null && in_array($factor, self::TRANSPORT_FACTORS, true)) {
+                $value = AbstractMetric::NOT_APPLICABLE;
+            }
+            $metricObject = MetricFactory::get('page.' . $metric, $value);
             if (!$metricObject instanceof KeywordBasedMetricInterface || ($this->keyword !== null && $this->keyword !== '')) {
                 $key = 'page_' . str_replace('.', '_', $metric);
                 if (isset($metrics[$key])) {

@@ -15,6 +15,9 @@ class RedirectMetric extends AbstractMetric
      */
     public function analyze(): string
     {
+        if ($this->value === self::NOT_APPLICABLE) {
+            return $this->notApplicableInHtmlMode();
+        }
         if ($this->value !== null && $this->value !== '' && $this->value !== false) {
             $this->impact = 2;
             return 'You should avoid redirects, as this could have impact on SEO';

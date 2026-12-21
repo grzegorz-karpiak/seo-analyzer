@@ -53,6 +53,19 @@ final class MetricsTest extends TestCase
         self::assertNotSame($analysis, $this->translator->trans($analysis));
     }
 
+    public function testTransportMetricsAreNotApplicableInHtmlMode(): void
+    {
+        $analyzer = new Analyzer(null, $this->getClientMock());
+        $analyzer->setUpTranslator('pl_PL');
+        $results = $analyzer->analyzeHtml('<html lang="en"><body><p>Some content</p></body></html>');
+
+        foreach (['PageSSL', 'PageRedirect', 'PageUrlLength', 'PageLoadTime'] as $metricName) {
+            self::assertArrayHasKey($metricName, $results);
+            self::assertSame(0, $results[$metricName]['negative_impact']);
+            self::assertSame('Nie dotyczy trybu HTML', $results[$metricName]['analysis']);
+        }
+    }
+
     /**
      * @return array<int, array{string, mixed, array<mixed>}>
      */

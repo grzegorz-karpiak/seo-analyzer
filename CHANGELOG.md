@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Metrics are rebuilt for every analysis, so reusing one `Analyzer` for another
   page no longer returns the previous page's results (including keyword
   metrics).
+- Transport-dependent metrics (SSL, redirect, URL length, load time) report a
+  neutral "not applicable in HTML mode" result with zero impact instead of
+  guessing a pass or failure from missing HTTP metadata.
 
 ## [1.1.0] - 2026-12-19
 
