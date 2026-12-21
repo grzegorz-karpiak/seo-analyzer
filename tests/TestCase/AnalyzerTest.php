@@ -60,7 +60,7 @@ final class AnalyzerTest extends TestCase
 
     public function testAnalyzeUrlFailOnUnreachableUrl(): void
     {
-        $clientMock = $this->createMock(ClientInterface::class);
+        $clientMock = self::createStub(ClientInterface::class);
         $clientMock->method('get')->willThrowException(
             new HttpException('Connection failed', ErrorCode::HTTP_NETWORK_FAILURE)
         );
@@ -166,7 +166,7 @@ final class AnalyzerTest extends TestCase
     public function testAnalyzeUrlFetchesFilesWithARelaxedContentTypePolicy(): void
     {
         $requests = [];
-        $clientMock = $this->createMock(ClientInterface::class);
+        $clientMock = self::createStub(ClientInterface::class);
         $clientMock->method('get')->willReturnCallback(
             static function (string $url, array $options = []) use (&$requests): ResponseInterface {
                 $requests[$url] = $options;
@@ -189,7 +189,7 @@ final class AnalyzerTest extends TestCase
 
     public function testAnalyzeUrlSurvivesRejectedFileFetches(): void
     {
-        $clientMock = $this->createMock(ClientInterface::class);
+        $clientMock = self::createStub(ClientInterface::class);
         $clientMock->method('get')->willReturnCallback(
             static function (string $url): ResponseInterface {
                 if (str_ends_with($url, 'robots.txt') || str_ends_with($url, 'sitemap.xml')) {
