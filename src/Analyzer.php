@@ -115,9 +115,9 @@ class Analyzer
         if ($this->page === null) {
             throw new InvalidArgumentException('No Page to analyze');
         }
-        if ($this->metrics === []) {
-            $this->metrics = $this->getMetrics();
-        }
+        // Metrics capture factor values at construction time, so reusing them
+        // would report the previous page's data on a second analysis.
+        $this->metrics = $this->getMetrics();
         $results = [];
         foreach ($this->metrics as $metric) {
             $analysis = $metric->analyze();

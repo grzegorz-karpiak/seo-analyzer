@@ -204,4 +204,57 @@ final class AnalyzerTest extends TestCase
 
         self::assertCount(count($analyzer->getMetrics()), $results);
     }
+
+    public function testAnalyzeHtmlPassOnEmptyHtml(): void
+    {
+        $clientMock = self::createMock(ClientInterface::class);
+        $clientMock->expects(self::never())->method('get');
+        $results = (new Analyzer(null, $clientMock))->analyzeHtml('');
+
+        self::assertArrayHasKey('PageContentSize', $results);
+        self::assertSame(10, $results['PageContentSize']['negative_impact']);
+    }
+
+    public function testAnalyzeFilePassOnEmptyFile(): void
+    {
+        $filename = tempnam(sys_get_temp_dir(), 'seo-analyzer-empty-');
+        if ($filename === false) {
+            self::fail('Could not create a temporary file.');
+        }
+        try {
+            $clientMock = self::createMock(ClientInterface::class);
+            $clientMock->expects(self::never())->method('get');
+            $results = (new Analyzer(null, $clientMock))->analyzeFile($filename);
+
+            self::assertArrayHasKey('PageContentSize', $results);
+            self::assertSame(10, $results['PageContentSize']['negative_impact']);
+        } finally {
+            if (is_file($filename)) {
+                unlink($filename);
+            }
+        }
+    }
+
+    public function testAnalyzeRebuildsMetricsForEveryAnalysis(): void
+    {
+        $analyzer = new Analyzer(null, $this->getClientMock());
+        $bigHtml = '<html lang="en"><body>' . str_repeat('<p>Some text</p>', 3000) . '</body></html>';
+
+        $bigResults = $analyzer->analyzeHtml($bigHtml);
+        self::assertSame(1, $bigResults['PageContentSize']['negative_impact']);
+
+        $smallResults = $analyzer->analyzeHtml('<html lang="en"><body><p>Small page</p></body></html>');
+        self::assertSame(0, $smallResults['PageContentSize']['negative_impact']);
+    }
+
+    public function testAnalyzeUrlDropsKeywordMetricsWhenKeywordIsRemoved(): void
+    {
+        $analyzer = new Analyzer(null, $this->getClientMock());
+
+        $withKeyword = $analyzer->analyzeUrl('http://www.example.org', 'keyword');
+        self::assertArrayHasKey('KeywordTitle', $withKeyword);
+
+        $withoutKeyword = $analyzer->analyzeUrl('http://www.example.org');
+        self::assertArrayNotHasKey('KeywordTitle', $withoutKeyword);
+    }
 }

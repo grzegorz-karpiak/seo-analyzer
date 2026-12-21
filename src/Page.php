@@ -289,10 +289,15 @@ class Page
      */
     public function parse(): void
     {
-        if ($this->content === null || $this->content === '') {
+        if ($this->content === null) {
             $this->getContent();
         }
-        $this->parser->setContent((string) $this->content);
+        $content = $this->content ?? '';
+        if ($content !== '') {
+            // DOMDocument rejects an empty source; an empty document has no
+            // factors to extract anyway.
+            $this->parser->setContent($content);
+        }
         $this->setFactors([
             Factor::META_META => $this->parser->getMeta(),
             Factor::HEADERS => $this->parser->getHeaders(),

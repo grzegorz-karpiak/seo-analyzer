@@ -22,6 +22,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - robots.txt and sitemap.xml are fetched with a relaxed plain-text/XML
   content-type profile.
 
+### Fixed
+
+- Empty HTML input (string or file) is analyzed as an empty page instead of
+  throwing `InvalidArgumentException`; an empty HTTP body no longer triggers a
+  second fetch.
+- Metrics are rebuilt for every analysis, so reusing one `Analyzer` for another
+  page no longer returns the previous page's results (including keyword
+  metrics).
+
 ## [1.1.0] - 2026-12-19
 
 Requires PHP 8.2 or higher.
