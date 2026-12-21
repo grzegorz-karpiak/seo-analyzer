@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   re-validated and `Authorization`/`Cookie` headers dropped on cross-origin
   hops.
 - Connect (5 s) and total (10 s) timeouts and a 2 MiB streamed body limit are
-  enforced; callers can tighten them but never raise them.
+  enforced; callers can lower the total timeout but never raise it.
 - `HttpException` takes an `ErrorCode` and exposes it via `errorCode()`;
   `getCode()` stays an integer for compatibility.
 - URL fetching enforces the content-type allowlist and raises
@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   returned to the caller.
 - robots.txt and sitemap.xml are fetched with a relaxed plain-text/XML
   content-type profile.
+- Proxy environment settings (`http_proxy`, `https_proxy`) are ignored: the
+  client sends an empty `proxy` option so libcurl cannot resolve the
+  destination outside the validated address.
 
 ### Security
 

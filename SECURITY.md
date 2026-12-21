@@ -20,7 +20,8 @@ When the analyzer fetches a remote page it:
   loopback, private, link-local, multicast, reserved, unspecified and
   documentation addresses (IPv4 and IPv6, including IPv4-mapped IPv6) and cloud
   metadata endpoints, then pins the validated address so DNS rebinding cannot
-  redirect the connection;
+  redirect the connection; a handler that cannot pin the address fails closed
+  (`http.destination_denied`) instead of connecting unvalidated;
 - follows at most 5 redirects, re-validating every hop and not forwarding
   `Authorization`/`Cookie` headers across origins;
 - enforces 5 s connect and 10 s total timeouts and a 2 MiB streamed body limit
@@ -32,7 +33,9 @@ The defaults live in `SeoAnalyzer\HttpClient\FetchPolicy`. Limits and error
 codes are documented in [README.md](README.md), migration notes in
 [UPGRADE-2.0.md](UPGRADE-2.0.md). Requests to private addresses are denied by
 default; `FetchPolicy::$allowedPrivateHosts` exists for tests only and must not
-be used in production.
+be used in production. Ambient proxy environment settings are ignored so the
+connection cannot be re-routed through a proxy that resolves the destination
+itself.
 
 ## Reporting a vulnerability
 

@@ -11,6 +11,10 @@ This guide covers the changes a consumer can notice; the complete list is in
 - PHP 8.4.1 or higher (1.x supports PHP 8.2).
 - Symfony 8 components, Guzzle 8, PSR simple-cache 3.
 - The same extensions as before: `ext-dom`, `ext-libxml`, `ext-mbstring`.
+- For URL analysis, a cURL-based HTTP handler (the default when `ext-curl` is
+  installed): the validated destination address is pinned with
+  `CURLOPT_RESOLVE`, and any other handler fails closed with
+  `http.destination_denied`.
 
 ## URL fetching
 
@@ -47,12 +51,14 @@ live in `SeoAnalyzer\HttpClient\FetchPolicy`.
 - `Authorization` and `Cookie` headers are dropped on cross-origin hops.
 - The redirect and status history stay available on the final response.
 - `allow_redirects: false` disables following; the redirect response is then
-  returned.
+  returned. Only the literal `false` is supported - Guzzle's array form is
+  ignored.
 
 ### Timeouts, body size and content types
 
 - 5 s connect and 10 s total timeout by default. The `timeout` request option
-  can only tighten them, never raise them.
+  can lower the total timeout but never raise it; the connect timeout always
+  comes from the policy.
 - At most 2 MiB per response, enforced while streaming and counted after
   decompression; larger bodies raise `http.response_too_large`.
 - Page fetches accept `text/html` and `application/xhtml+xml` only; other or
@@ -62,11 +68,19 @@ live in `SeoAnalyzer\HttpClient\FetchPolicy`.
 - `ClientInterface::get()` accepts a `fetch_policy` option that replaces the
   client's policy for that request.
 
+### Proxies
+
+Ambient `http_proxy`/`https_proxy`/`no_proxy` environment settings are no longer
+used: the client sends an empty `proxy` option so libcurl cannot resolve the
+destination outside the validated, pinned address. A proxy is not supported by
+the default client.
+
 ### Non-success responses
 
 After redirects, non-2xx responses raise `http.response_status` instead of
-being returned. Redirect responses that are terminal (following disabled or no
-`Location` header) are still returned to the caller.
+being returned - the `http_errors` request option is ignored. Redirect
+responses that are terminal (following disabled or no `Location` header) are
+still returned to the caller.
 
 ### Client construction
 

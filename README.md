@@ -16,6 +16,9 @@ Works as a library and as a CLI tool.
 
 - PHP 8.4.1 or higher
 - `ext-dom`, `ext-libxml`, `ext-mbstring`
+- For analyzing URLs: a cURL-based HTTP handler (the default when `ext-curl`
+  is installed). A handler that cannot pin the validated destination address
+  fails closed with `http.destination_denied`.
 
 ## Installation
 
@@ -147,9 +150,27 @@ When analyzing a URL, the HTTP client is hardened by default (see
 
 The defaults live in `SeoAnalyzer\HttpClient\FetchPolicy`. Pass your own policy
 to `Client`, or per request through the `fetch_policy` option of
-`ClientInterface::get()`. A custom handler must be able to pin the validated
-address; otherwise the request fails closed. `FetchPolicy::$allowedPrivateHosts`
-is for tests only - never set it in production.
+`ClientInterface::get()`:
+
+```php
+use SeoAnalyzer\HttpClient\Client;
+use SeoAnalyzer\HttpClient\FetchPolicy;
+
+$client = new Client(fetchPolicy: new FetchPolicy(
+    maxRedirects: 3,
+    totalTimeout: 5.0,
+    maxBodyBytes: 1048576,
+));
+```
+
+Callers can only tighten the limits, never raise them: the total `timeout`
+request option is capped by the policy and the connect timeout always comes
+from it. Ambient `http_proxy`/`https_proxy` settings are ignored - the client
+sends an empty `proxy` option so libcurl cannot resolve the destination outside
+the validated, pinned address; a proxy is not supported. A custom handler must
+be able to pin the validated address; otherwise the request fails closed.
+`FetchPolicy::$allowedPrivateHosts` is for tests only - never set it in
+production.
 
 Non-success responses raise an exception instead of being returned silently.
 
@@ -159,6 +180,18 @@ Failures carry a stable, machine-readable code
 (`ErrorCodeAwareInterface::errorCode()`, e.g. `$e->errorCode()->value`).
 `Exception::getCode()` stays an integer and is **not** the error code. The codes
 are public API: new ones may be added, existing ones are never renamed.
+
+```php
+use SeoAnalyzer\Analyzer;
+use SeoAnalyzer\HttpClient\ErrorCodeAwareInterface;
+
+try {
+    $results = (new Analyzer())->analyzeUrl('https://example.com');
+} catch (ErrorCodeAwareInterface $e) {
+    $code = $e->errorCode()->value; // e.g. "http.destination_denied"
+    // Match on $code, not on the message: messages may change or be localized.
+}
+```
 
 | Code | Meaning |
 |------|---------|
