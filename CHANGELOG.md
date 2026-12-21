@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+No changes yet.
+
+## [2.0.0-alpha.1] - 2026-12-22
+
 ### Added
 
 - `composer psr-check` runs a PSR-12-only PHP-CS-Fixer check (StyleCI parity)
@@ -19,9 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and tested without network access.
 - `ClientInterface::get()` accepts a per-request `fetch_policy` option that
   replaces the client's `FetchPolicy` for that request.
+- Deterministic local HTTP server test fixture and adversarial URL-policy
+  tests; a clean consumer project installs the package and analyzes a page
+  (`composer smoke`, wired into CI).
 
 ### Changed
 
+- Requires PHP 8.4.1 or higher (1.x keeps PHP 8.2); Symfony 8, PHPUnit 13 and
+  a PHP 8.4/8.5/8.6 CI matrix.
 - URL fetching only accepts `http`/`https` and rejects URLs with embedded
   credentials.
 - Redirects are followed by `Client` itself, at most 5, with every hop
@@ -63,6 +72,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Real HTTP requests no longer fail on the proxy override: `Client` passes an
   empty Guzzle `proxy` request option instead of `CURLOPT_PROXY`, which
   Guzzle 8 rejects.
+
+### Removed
+
+- Implicit-nullable parameters (PHP 8.4 deprecations).
 
 ## [1.1.0] - 2026-12-19
 
