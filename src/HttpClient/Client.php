@@ -228,7 +228,7 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
      */
     private function createLimitedSink(int $maxBytes): StreamInterface
     {
-        return new class (Utils::streamFor(Utils::tryFopen('php://temp', 'w+')), $maxBytes) implements StreamInterface {
+        return new class(Utils::streamFor(Utils::tryFopen('php://temp', 'w+')), $maxBytes) implements StreamInterface {
             use StreamDecoratorTrait;
 
             private StreamInterface $stream;
@@ -278,7 +278,7 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
             );
         }
 
-        return $response->withBody(new class ($body, $maxBytes) implements StreamInterface {
+        return $response->withBody(new class($body, $maxBytes) implements StreamInterface {
             use StreamDecoratorTrait;
 
             private StreamInterface $stream;

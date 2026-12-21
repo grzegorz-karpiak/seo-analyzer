@@ -18,7 +18,8 @@ All checks must pass before a pull request is merged:
 composer check       # tests + static analysis + code style
 composer test        # PHPUnit
 composer stan        # PHPStan (max level)
-composer cs-check    # PHP-CS-Fixer dry run
+composer psr-check   # PSR-12 only (StyleCI parity)
+composer cs-check    # PHP-CS-Fixer dry run (project rules)
 composer cs-fix      # automatically fix code style
 ```
 

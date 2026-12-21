@@ -41,6 +41,7 @@
     "test": "phpunit",
     "coverage": "phpunit --coverage-html ./coverage",
     "stan": "phpstan analyse",
+    "psr-check": "bash scripts/psr-check.sh",
     "cs-check": "php-cs-fixer check --diff",
     "cs-fix": "php-cs-fixer fix",
     "check": [

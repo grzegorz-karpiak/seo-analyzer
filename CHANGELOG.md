@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `composer psr-check` runs a PSR-12-only PHP-CS-Fixer check (StyleCI parity)
+  through `scripts/psr-check.sh`.
 - `ClientInterface::get()` accepts a per-request `fetch_policy` option that
   replaces the client's `FetchPolicy` for that request.
 

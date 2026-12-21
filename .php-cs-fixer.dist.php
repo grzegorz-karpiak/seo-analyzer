@@ -16,6 +16,10 @@ return (new PhpCsFixer\Config())
     ->setRiskyAllowed(true)
     ->setRules([
         '@PSR12' => true,
+        'class_definition' => [
+            'inline_constructor_arguments' => false,
+            'space_before_parenthesis' => false,
+        ],
         'declare_strict_types' => true,
         'array_syntax' => ['syntax' => 'short'],
         'ordered_imports' => true,
