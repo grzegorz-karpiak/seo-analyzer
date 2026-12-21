@@ -37,6 +37,7 @@ use SeoAnalyzer\HttpClient\Exception\InputException;
  *     allow_redirects?: bool|array{track_redirects?: bool, max?: int, strict?: bool},
  *     http_errors?: bool,
  *     fetch_policy?: FetchPolicy,
+ *     proxy?: string,
  *     sink?: StreamInterface,
  *     curl?: array<int|string, mixed>
  * }
@@ -487,12 +488,15 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
 
         $this->assertHandlerCanPin();
 
-        // An empty proxy overrides libcurl's ambient http(s)_proxy environment
-        // settings, which would otherwise resolve the destination themselves.
-        $curlOptions = [CURLOPT_PROXY => ''];
+        // Guzzle 8 manages CURLOPT_PROXY itself and rejects it in the "curl"
+        // option; an empty "proxy" request option overrides libcurl's ambient
+        // http(s)_proxy environment settings, which would otherwise resolve
+        // the destination themselves.
+        $options['proxy'] = '';
+        $curlOptions = [];
         if (filter_var($host, FILTER_VALIDATE_IP) === false) {
             $port = $parsedUrl['port'] ?? (strtolower($parsedUrl['scheme']) === 'https' ? 443 : 80);
-            $curlOptions = [CURLOPT_RESOLVE => [self::resolveEntry($host, $port, $addresses)]] + $curlOptions;
+            $curlOptions[CURLOPT_RESOLVE] = [self::resolveEntry($host, $port, $addresses)];
         }
 
         $configuredCurlOptions = $options['curl'] ?? null;

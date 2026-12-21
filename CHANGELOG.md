@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Transport-dependent metrics (SSL, redirect, URL length, load time) report a
   neutral "not applicable in HTML mode" result with zero impact instead of
   guessing a pass or failure from missing HTTP metadata.
+- Real HTTP requests no longer fail on the proxy override: `Client` passes an
+  empty Guzzle `proxy` request option instead of `CURLOPT_PROXY`, which
+  Guzzle 8 rejects.
 
 ## [1.1.0] - 2026-12-19
 
