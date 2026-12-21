@@ -15,10 +15,12 @@ interface ClientInterface
      * @param array{
      *     headers?: array<string, string>,
      *     timeout?: float|int,
-     *     allow_redirects?: bool|array{track_redirects?: bool, max?: int, strict?: bool},
+     *     allow_redirects?: bool,
      *     fetch_policy?: FetchPolicy
-     * } $options Request options, overriding the defaults. A `fetch_policy`
-     *            replaces the client's policy for this request only.
+     * } $options Request options, overriding the defaults. `allow_redirects: false`
+     *            disables following redirects; the cap comes from the effective
+     *            `FetchPolicy`. A `fetch_policy` replaces the client's policy for
+     *            this request only.
      * @return ResponseInterface
      * @throws HttpException
      * @throws InputException When the URL is not an absolute http/https URL without credentials.

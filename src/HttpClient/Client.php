@@ -34,7 +34,7 @@ use SeoAnalyzer\HttpClient\Exception\InputException;
  *     headers?: array<string, string>,
  *     timeout?: float|int,
  *     connect_timeout?: float|int,
- *     allow_redirects?: bool|array{track_redirects?: bool, max?: int, strict?: bool},
+ *     allow_redirects?: bool,
  *     http_errors?: bool,
  *     fetch_policy?: FetchPolicy,
  *     proxy?: string,
