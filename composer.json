@@ -44,10 +44,12 @@
     "psr-check": "bash scripts/psr-check.sh",
     "cs-check": "php-cs-fixer check --diff",
     "cs-fix": "php-cs-fixer fix",
+    "smoke": "bash scripts/consumer-smoke.sh",
     "check": [
       "@test",
       "@stan",
-      "@cs-check"
+      "@cs-check",
+      "@smoke"
     ]
   },
   "config": {
