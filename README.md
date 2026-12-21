@@ -14,7 +14,7 @@ Works as a library and as a CLI tool.
 
 ## Requirements
 
-- PHP 8.2 or higher
+- PHP 8.4.1 or higher
 - `ext-dom`, `ext-libxml`, `ext-mbstring`
 
 ## Installation
@@ -130,6 +130,53 @@ $results = $analyzer->analyze();
 - **Cache directory**: set the `SEO_ANALYZER_CACHE_DIR` environment variable
   (defaults to the `seo-analyzer` subdirectory of the system temp directory).
   The cache is PSR-16 based.
+
+## URL fetching and security
+
+When analyzing a URL, the HTTP client is hardened by default (see
+[SECURITY.md](SECURITY.md) for the security model and reporting process):
+
+| Limit | Default |
+|-------|---------|
+| Schemes | `http`, `https` only; no credentials in the URL |
+| Destination | validated at connection time and pinned (no loopback, private, link-local, multicast, reserved, documentation or metadata addresses) |
+| Redirects | max 5, every hop re-validated |
+| Connect / total timeout | 5 s / 10 s |
+| Response body | 2 MiB, enforced while streaming (after decompression) |
+| Content types | `text/html`, `application/xhtml+xml` (robots.txt/sitemap.xml: `text/plain`, `application/xml`, `text/xml`) |
+
+The defaults live in `SeoAnalyzer\HttpClient\FetchPolicy`. Pass your own policy
+to `Client`, or per request through the `fetch_policy` option of
+`ClientInterface::get()`. A custom handler must be able to pin the validated
+address; otherwise the request fails closed. `FetchPolicy::$allowedPrivateHosts`
+is for tests only - never set it in production.
+
+Non-success responses raise an exception instead of being returned silently.
+
+### Error codes
+
+Failures carry a stable, machine-readable code
+(`ErrorCodeAwareInterface::errorCode()`, e.g. `$e->errorCode()->value`).
+`Exception::getCode()` stays an integer and is **not** the error code. The codes
+are public API: new ones may be added, existing ones are never renamed.
+
+| Code | Meaning |
+|------|---------|
+| `input.invalid_url` | URL is missing, relative or malformed |
+| `input.scheme_not_allowed` | Scheme other than `http`/`https` |
+| `input.credentials_not_allowed` | URL contains user info |
+| `http.destination_denied` | Destination address is prohibited or cannot be pinned |
+| `http.redirect_policy` | Redirect limit exceeded |
+| `http.timeout` | Connect or total timeout |
+| `http.network_failure` | DNS, connection or TLS failure |
+| `http.response_too_large` | Body exceeds the size limit |
+| `http.unsupported_content_type` | Media type not allowed for this request |
+| `http.response_status` | Non-success status after redirects |
+| `parser.failure` | HTML parsing failed |
+| `rule.failure` | A metric failed |
+| `rule.invalid_config` | Invalid metric configuration |
+
+Migration notes for 1.x users: [UPGRADE-2.0.md](UPGRADE-2.0.md).
 
 ## Translations
 

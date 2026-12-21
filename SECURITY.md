@@ -2,12 +2,37 @@
 
 ## Supported versions
 
-Security fixes are provided for the latest 1.x release.
+Security fixes are provided for the latest 1.x release and, from 2.0.0 on, for
+the latest 2.x release.
 
 | Version | Supported |
 |---------|-----------|
-| 1.x     | yes       |
-| < 1.0   | no        |
+| 2.x     | yes, from 2.0.0 |
+| 1.x     | yes (latest release) |
+| < 1.0   | no |
+
+## URL fetching security model
+
+When the analyzer fetches a remote page it:
+
+- only allows `http`/`https` and rejects URLs with embedded credentials;
+- resolves and validates the destination at connection time, rejecting
+  loopback, private, link-local, multicast, reserved, unspecified and
+  documentation addresses (IPv4 and IPv6, including IPv4-mapped IPv6) and cloud
+  metadata endpoints, then pins the validated address so DNS rebinding cannot
+  redirect the connection;
+- follows at most 5 redirects, re-validating every hop and not forwarding
+  `Authorization`/`Cookie` headers across origins;
+- enforces 5 s connect and 10 s total timeouts and a 2 MiB streamed body limit
+  (counted after decompression);
+- only accepts `text/html` and `application/xhtml+xml` for page fetches
+  (`robots.txt`/`sitemap.xml` use a relaxed plain-text/XML profile).
+
+The defaults live in `SeoAnalyzer\HttpClient\FetchPolicy`. Limits and error
+codes are documented in [README.md](README.md), migration notes in
+[UPGRADE-2.0.md](UPGRADE-2.0.md). Requests to private addresses are denied by
+default; `FetchPolicy::$allowedPrivateHosts` exists for tests only and must not
+be used in production.
 
 ## Reporting a vulnerability
 

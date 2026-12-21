@@ -11,11 +11,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `composer psr-check` runs a PSR-12-only PHP-CS-Fixer check (StyleCI parity)
   through `scripts/psr-check.sh`.
+- Stable, machine-readable error codes (`ErrorCode`, `ErrorCodeAwareInterface`)
+  carried by `HttpException`, `InputException`, `ParserException` and
+  `RuleException`.
+- `FetchPolicy` and injectable `HostResolverInterface`/Guzzle `HandlerStack` on
+  `Client`, so redirects, timeouts, body size and content types can be tuned
+  and tested without network access.
 - `ClientInterface::get()` accepts a per-request `fetch_policy` option that
   replaces the client's `FetchPolicy` for that request.
 
 ### Changed
 
+- URL fetching only accepts `http`/`https` and rejects URLs with embedded
+  credentials.
+- Redirects are followed by `Client` itself, at most 5, with every hop
+  re-validated and `Authorization`/`Cookie` headers dropped on cross-origin
+  hops.
+- Connect (5 s) and total (10 s) timeouts and a 2 MiB streamed body limit are
+  enforced; callers can tighten them but never raise them.
+- `HttpException` takes an `ErrorCode` and exposes it via `errorCode()`;
+  `getCode()` stays an integer for compatibility.
 - URL fetching enforces the content-type allowlist and raises
   `http.unsupported_content_type` for other (or missing) media types.
 - Non-success responses raise `http.response_status` instead of being returned
@@ -23,6 +38,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   returned to the caller.
 - robots.txt and sitemap.xml are fetched with a relaxed plain-text/XML
   content-type profile.
+
+### Security
+
+- Destination addresses are resolved and validated at connection time and the
+  validated address is pinned: loopback, private, link-local, multicast,
+  reserved, documentation and metadata addresses are denied for IPv4 and IPv6
+  (SSRF, DNS rebinding).
 
 ### Fixed
 
