@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace SeoAnalyzer;
 
 use InvalidArgumentException;
-use Psr\Http\Message\ResponseInterface;
+use SeoAnalyzer\HttpClient\ClientFetcher;
 use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
-use SeoAnalyzer\HttpClient\RedirectHistoryAwareInterface;
 use SeoAnalyzer\Parser\Parser;
 use SeoAnalyzer\Parser\ParserInterface;
 
@@ -71,43 +70,21 @@ final class AnalysisContext
 
         // Normalize and validate URL
         $url = self::normalizeUrl($url);
-        $parsedUrl = self::parseAllowedUrl($url);
+        self::parseAllowedUrl($url);
 
-        // Fetch the page
-        $startTime = microtime(true);
-        $response = $client->get($url);
-        $loadTime = microtime(true) - $startTime;
-
-        $redirects = self::getRedirectHistory($response, $client);
-        $redirectChain = $redirects !== [] ? $redirects : [];
-        $finalUrl = $redirectChain !== [] ? end($redirectChain) : $url;
-
-        $body = $response->getBody();
-        try {
-            $content = $body->getContents();
-        } finally {
-            $body->close();
-        }
-
-        $headers = $response->getHeaders();
-        $normalizedHeaders = [];
-        foreach ($headers as $key => $values) {
-            $normalizedHeaders[(string)$key] = array_map('strval', (array)$values);
-        }
-
-        $responseData = [
-            'statusCode' => $response->getStatusCode(),
-            'headers' => $normalizedHeaders,
-            'redirectChain' => $redirectChain,
-            'loadTime' => round($loadTime, 4),
-        ];
+        $fetched = (new ClientFetcher($client))->fetch($url);
 
         return new self(
             requestedUrl: $url,
-            finalUrl: $finalUrl,
+            finalUrl: $fetched->finalUrl,
             source: 'url',
-            response: $responseData,
-            content: $content,
+            response: [
+                'statusCode' => $fetched->statusCode,
+                'headers' => $fetched->headers,
+                'redirectChain' => $fetched->redirectChain,
+                'loadTime' => $fetched->loadTime,
+            ],
+            content: $fetched->body,
             locale: $locale ?? 'en_GB',
         );
     }
@@ -270,18 +247,5 @@ final class AnalysisContext
             throw new InputException(sprintf('Invalid URL: "%s".', $url), ErrorCode::INPUT_INVALID_URL);
         }
         return $parsedUrl;
-    }
-
-    /**
-     * Returns the redirect history of a response.
-     *
-     * @return string[]
-     */
-    private static function getRedirectHistory(ResponseInterface $response, ClientInterface $client): array
-    {
-        if ($client instanceof RedirectHistoryAwareInterface) {
-            return $client->getRedirectHistory($response);
-        }
-        return $response->getHeader('X-Guzzle-Redirect-History');
     }
 }

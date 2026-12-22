@@ -14,7 +14,7 @@ use SeoAnalyzer\HttpClient\Exception\InputException;
 use SeoAnalyzer\HttpClient\RedirectHistoryAwareInterface;
 use SeoAnalyzer\Metric\AbstractMetric;
 use SeoAnalyzer\Metric\KeywordBasedMetricInterface;
-use SeoAnalyzer\Metric\MetricFactory;
+use SeoAnalyzer\Metric\RuleRegistry;
 use SeoAnalyzer\Parser\Parser;
 use SeoAnalyzer\Parser\ParserInterface;
 
@@ -71,6 +71,8 @@ class Page
 
     public ParserInterface $parser;
 
+    public RuleRegistry $ruleRegistry;
+
     private bool $parsed = false;
 
     /**
@@ -80,15 +82,18 @@ class Page
      * @param string|array<string, mixed>|null $config Due to backwards compatibility: locale if string, config if array
      * @param ClientInterface|null $client
      * @param ParserInterface|null $parser
+     * @param RuleRegistry|null $ruleRegistry
      */
     public function __construct(
         ?string $url = null,
         string|array|null $config = [],
         ?ClientInterface $client = null,
         ?ParserInterface $parser = null,
+        ?RuleRegistry $ruleRegistry = null,
     ) {
         $this->client = $client ?? new Client();
         $this->parser = $parser ?? new Parser();
+        $this->ruleRegistry = $ruleRegistry ?? new RuleRegistry();
         if (is_string($config)) { // Due to backwards compatibility
             $config = [self::LOCALE => $config];
         }
@@ -445,7 +450,7 @@ class Page
             if ($this->url === null && in_array($factor, self::TRANSPORT_FACTORS, true)) {
                 $value = AbstractMetric::NOT_APPLICABLE;
             }
-            $metricObject = MetricFactory::get('page.' . $metric, $value);
+            $metricObject = $this->ruleRegistry->create('page.' . $metric, $value);
             if (!$metricObject instanceof KeywordBasedMetricInterface || ($this->keyword !== null && $this->keyword !== '')) {
                 $key = 'page_' . str_replace('.', '_', $metric);
                 if (isset($metrics[$key])) {

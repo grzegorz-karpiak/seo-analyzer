@@ -58,4 +58,20 @@ final class AnalyzeUrlCommandTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $tester->execute(['url' => 'http://www.example.org', '--fail-on-impact' => 'invalid']);
     }
+
+    public function testResourcesOptionAddsRobotAndSitemapRules(): void
+    {
+        $command = new AnalyzeUrlCommand($this->getClientMock());
+        $tester = new CommandTester($command);
+        $tester->execute(['url' => 'http://www.example.org', '--format' => 'json', '--resources' => true]);
+
+        $tester->assertCommandIsSuccessful();
+        $decoded = json_decode($tester->getDisplay(), true);
+        self::assertIsArray($decoded);
+        $rules = $decoded['rules'] ?? [];
+        self::assertIsArray($rules);
+        $ruleIds = array_column($rules, 'ruleId');
+        self::assertContains('FileRobots', $ruleIds);
+        self::assertContains('FileSitemap', $ruleIds);
+    }
 }

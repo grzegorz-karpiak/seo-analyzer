@@ -14,6 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   objects, with the cross-language JSON schemas under `specification/`.
 - JSON Schema validation and parity tests for the report contract
   (`tests/TestCase/ParityTest.php`, dev dependency `justinrainbow/json-schema`).
+- Fetcher extension point: `FetcherInterface` and the `FetchResponse` value
+  object, with `ClientFetcher` adapting the built-in client and
+  `FetcherClientAdapter` keeping `ClientInterface` working until it is phased
+  out. `Analyzer` accepts a client or a fetcher.
+- `RuleRegistry` for adding or replacing rules and `AnalysisOptions` for
+  per-analysis switches; `Analyzer` and `Page` use the registry.
+- Opt-in robots.txt/sitemap.xml analysis through
+  `AnalysisOptions(fetchResources: true)` and the CLI `--resources` flag; off by
+  default (D-007).
+- Recipes in `examples/custom_fetcher.php` and
+  `examples/analyze_with_options.php`, adversarial fetcher tests and
+  `scripts/check-archive.sh` for package archive inspection.
 
 ### Changed
 
@@ -22,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the legacy results array.
 - An empty HTTP header map in a URL report serializes as a JSON object
   (`{}`), not an array.
+
+### Fixed
+
+- A missing robots.txt is no longer reported as a passed check: the legacy
+  `'no' = pass` heuristic was removed from `Analyzer`.
 
 ## [2.0.0-alpha.1] - 2026-12-22
 

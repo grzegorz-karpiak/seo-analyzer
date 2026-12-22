@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\TestCase;
 
+use SeoAnalyzer\Metric\Page\Content\SizeMetric;
+use SeoAnalyzer\Metric\RuleRegistry;
 use SeoAnalyzer\Page;
 use Tests\TestCase;
 
@@ -36,5 +38,16 @@ final class PageTest extends TestCase
         $page->url = 'http://www.example.org';
 
         self::assertNotEmpty($page->getMetrics());
+    }
+
+    public function testSetMetricsUsesTheInjectedRuleRegistry(): void
+    {
+        $registry = new RuleRegistry(['page.meta' => SizeMetric::class]);
+        $html = '<html lang="en"><head><title>Example</title></head></html>';
+        $page = new Page('https://www.example.org', [], $this->getClientMock($html), null, $registry);
+
+        $metrics = $page->setMetrics(['meta']);
+
+        self::assertInstanceOf(SizeMetric::class, $metrics['page_meta']);
     }
 }

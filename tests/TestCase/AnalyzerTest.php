@@ -10,6 +10,8 @@ use SeoAnalyzer\Analyzer;
 use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
+use SeoAnalyzer\HttpClient\FetcherInterface;
+use SeoAnalyzer\HttpClient\FetchResponse;
 use SeoAnalyzer\Report;
 use SeoAnalyzer\RuleStatus;
 use Tests\TestCase;
@@ -44,6 +46,25 @@ final class AnalyzerTest extends TestCase
         }
         self::assertNotNull($redirectFinding);
         self::assertStringContainsString('You should avoid redirects', $redirectFinding->message);
+    }
+
+    public function testAnalyzeUrlAcceptsAFetcher(): void
+    {
+        $fetcher = self::createStub(FetcherInterface::class);
+        $fetcher->method('fetch')->willReturn(new FetchResponse(
+            finalUrl: 'http://www.example.org',
+            statusCode: 200,
+            headers: ['Content-Type' => ['text/html']],
+            body: '<html lang="en"><head><title>Example</title></head><body><h1>Hi</h1></body></html>',
+            redirectChain: [],
+            loadTime: 0.01,
+        ));
+
+        $report = (new Analyzer($fetcher))->analyzeUrl('http://www.example.org');
+
+        self::assertInstanceOf(Report::class, $report);
+        self::assertSame('url', $report->target['source']);
+        self::assertNotEmpty($report->rules);
     }
 
     public function testAnalyzeUrlPassWithKeywordTranslated(): void
