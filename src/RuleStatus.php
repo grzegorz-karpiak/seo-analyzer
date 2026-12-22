@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SeoAnalyzer;
 
 /**
- * Stable rule execution statuses as defined in CROSS-LANGUAGE-CONTRACTS.md §5.
+ * Stable rule execution statuses.
  */
 enum RuleStatus: string
 {

@@ -1,6 +1,6 @@
 # Architecture Overview
 
-This document describes the canonical cross-language architecture for SEO Analyzer as defined in the CROSS-LANGUAGE-CONTRACTS.md specification.
+This document describes the canonical cross-language architecture for SEO Analyzer. The machine-readable contract lives in this directory: `report.schema.json`, `finding.schema.json`, `errors.schema.json` and `VERSION`.
 
 ## Input Modes
 
@@ -38,7 +38,7 @@ Both input modes must enter one document analysis pipeline. Rule meaning must no
 
 ## Rule Execution Statuses
 
-Stable values (from CROSS-LANGUAGE-CONTRACTS.md §5):
+Stable values:
 - `passed` - rule executed, no issue found
 - `failed` - rule executed, produced findings
 - `skipped` - intentionally not executed (disabled by config)
@@ -47,7 +47,7 @@ Stable values (from CROSS-LANGUAGE-CONTRACTS.md §5):
 
 ## Finding Severities
 
-Stable values (from CROSS-LANGUAGE-CONTRACTS.md §6):
+Stable values:
 - `error` - high-impact issue
 - `warning` - likely issue or material recommendation
 - `info` - observation or low-risk improvement
@@ -60,19 +60,20 @@ Stable values (from CROSS-LANGUAGE-CONTRACTS.md §6):
 
 ## Error Semantics
 
-Errors have stable machine-readable codes (from CROSS-LANGUAGE-CONTRACTS.md §9):
-- `INPUT_INVALID_URL`
-- `INPUT_SCHEME_NOT_ALLOWED`
-- `INPUT_CREDENTIALS_NOT_ALLOWED`
-- `HTTP_NETWORK_FAILURE`
-- `HTTP_TIMEOUT`
-- `HTTP_REDIRECT_POLICY_REJECTION`
-- `HTTP_DESTINATION_POLICY_REJECTION`
-- `HTTP_RESPONSE_SIZE_EXCEEDED`
-- `HTTP_UNSUPPORTED_CONTENT_TYPE`
-- `PARSER_FAILURE`
-- `RULE_EXECUTION_FAILURE`
-- `INVALID_RULE_CONFIGURATION`
+Errors have stable machine-readable codes:
+- `input.invalid_url`
+- `input.scheme_not_allowed`
+- `input.credentials_not_allowed`
+- `http.destination_denied`
+- `http.redirect_policy`
+- `http.timeout`
+- `http.network_failure`
+- `http.response_too_large`
+- `http.unsupported_content_type`
+- `http.response_status`
+- `parser.failure`
+- `rule.failure`
+- `rule.invalid_config`
 
 ## Specification Versioning
 

@@ -9,7 +9,7 @@ use SeoAnalyzer\Analyzer;
 use Tests\TestCase;
 
 /**
- * Parity and schema validation tests for UNI-05.
+ * Parity and schema validation tests for the report contract.
  *
  * Validates that Report::toArray() conforms to the JSON schemas in
  * specification/ and that the new report shape is consistent with the

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SeoAnalyzer;
 
 /**
- * Finding severity levels as defined in CROSS-LANGUAGE-CONTRACTS.md §6.
+ * Finding severity levels.
  */
 enum Severity: string
 {
