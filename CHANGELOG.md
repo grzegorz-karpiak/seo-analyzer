@@ -7,7 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-No changes yet.
+### Added
+
+- Unified analysis contract: `AnalysisContext` (URL, HTML string or file
+  input), `Report`, `Finding`, `RuleResult`, `RuleStatus` and `Severity` value
+  objects, with the cross-language JSON schemas under `specification/`.
+- JSON Schema validation and parity tests for the report contract
+  (`tests/TestCase/ParityTest.php`, dev dependency `justinrainbow/json-schema`).
+
+### Changed
+
+- `Analyzer::analyze()` takes an `AnalysisContext` and returns a `Report`;
+  `analyzeUrl()`, `analyzeFile()` and `analyzeHtml()` return `Report` instead of
+  the legacy results array.
+- An empty HTTP header map in a URL report serializes as a JSON object
+  (`{}`), not an array.
 
 ## [2.0.0-alpha.1] - 2026-12-22
 

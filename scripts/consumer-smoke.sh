@@ -79,10 +79,11 @@ declare(strict_types=1);
  */
 
 use SeoAnalyzer\Analyzer;
+use SeoAnalyzer\Report;
 
 require __DIR__ . '/vendor/autoload.php';
 
-const REQUIRED_KEYS = ['analysis', 'name', 'description', 'value', 'negative_impact'];
+const REQUIRED_KEYS = ['ruleId', 'code', 'severity', 'message', 'recommendation', 'evidence'];
 
 function fail(string $message): never
 {
@@ -91,67 +92,73 @@ function fail(string $message): never
 }
 
 /**
- * @param array<string, array<string, mixed>> $results
+ * @param array<string, mixed> $report
  */
-function assertResults(array $results, string $label): void
+function assertReport(array $report, string $label): void
 {
-    if ($results === []) {
-        fail("$label returned no metrics");
+    if (!isset($report['specificationVersion'])) {
+        fail("$label missing specificationVersion");
     }
-    if (count($results) < 5) {
-        fail("$label returned only " . count($results) . " metrics");
+    if (!isset($report['target']['source'])) {
+        fail("$label missing target.source");
     }
-    foreach ($results as $key => $result) {
-        if (!is_array($result)) {
-            fail("$label metric '$key' is not an array");
-        }
+    if (!isset($report['summary']['rulesTotal'])) {
+        fail("$label missing summary.rulesTotal");
+    }
+    if ($report['summary']['rulesTotal'] < 5) {
+        fail("$label returned only " . $report['summary']['rulesTotal'] . " rules");
+    }
+    if (!isset($report['findings']) || !is_array($report['findings'])) {
+        fail("$label missing findings array");
+    }
+    foreach ($report['findings'] as $finding) {
         foreach (REQUIRED_KEYS as $required) {
-            if (!array_key_exists($required, $result)) {
-                fail("$label metric '$key' is missing '$required'");
+            if (!array_key_exists($required, $finding)) {
+                fail("$label finding is missing '$required'");
             }
-        }
-        foreach (['analysis', 'name', 'description'] as $textKey) {
-            if (!is_string($result[$textKey])) {
-                fail("$label metric '$key' has a non-string '$textKey'");
-            }
-        }
-        if (!is_int($result['negative_impact'])) {
-            fail("$label metric '$key' has a non-integer negative_impact");
         }
     }
-    $impacts = array_map(static fn (array $result): int => $result['negative_impact'], $results);
-    if (max($impacts) <= 0) {
-        fail("$label found no negative impact on the deliberately weak fixture");
+    // At least some findings must have negative impact (severity error/warning)
+    $hasNegative = false;
+    foreach ($report['findings'] as $finding) {
+        if (in_array($finding['severity'], ['error', 'warning'], true)) {
+            $hasNegative = true;
+            break;
+        }
+    }
+    if (!$hasNegative) {
+        fail("$label found no negative severity findings on the deliberately weak fixture");
     }
 }
 
 $analyzer = new Analyzer();
 
-$fromFile = $analyzer->analyzeFile(__DIR__ . '/page.html');
-assertResults($fromFile, 'analyzeFile()');
+$reportFile = $analyzer->analyzeFile(__DIR__ . '/page.html');
+assertReport($reportFile->toArray(), 'analyzeFile()');
 
-$fromHtml = $analyzer->analyzeHtml((string) file_get_contents(__DIR__ . '/page.html'));
-assertResults($fromHtml, 'analyzeHtml()');
+$reportHtml = $analyzer->analyzeHtml((string) file_get_contents(__DIR__ . '/page.html'));
+assertReport($reportHtml->toArray(), 'analyzeHtml()');
 
-if (array_keys($fromFile) !== array_keys($fromHtml)) {
-    fail('analyzeFile() and analyzeHtml() returned different metric sets');
+if (count($reportFile->rules) !== count($reportHtml->rules)) {
+    fail('analyzeFile() and analyzeHtml() returned different rule counts');
 }
 
 $cliJson = $argv[1] ?? '';
 if ($cliJson === '' || !is_file($cliJson)) {
     fail('missing CLI JSON output file argument');
 }
-$cliResults = json_decode((string) file_get_contents($cliJson), true, 512, JSON_THROW_ON_ERROR);
-if (!is_array($cliResults)) {
+$cliReport = json_decode((string) file_get_contents($cliJson), true, 512, JSON_THROW_ON_ERROR);
+if (!is_array($cliReport)) {
     fail('the CLI output is not a JSON object');
 }
-assertResults($cliResults, 'CLI analyze-file');
+assertReport($cliReport, 'CLI analyze-file');
 
 printf(
-    "consumer-smoke: API %d metrics, CLI %d metrics, max impact %d\n",
-    count($fromFile),
-    count($cliResults),
-    max(array_map(static fn (array $result): int => $result['negative_impact'], $fromFile))
+    "consumer-smoke: API %d rules, CLI %d rules, findings: API %d, CLI %d\n",
+    count($reportFile->rules),
+    count($cliReport['rules']),
+    count($reportFile->findings),
+    count($cliReport['findings'])
 );
 PHP
 

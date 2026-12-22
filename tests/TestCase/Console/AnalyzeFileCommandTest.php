@@ -22,7 +22,14 @@ final class AnalyzeFileCommandTest extends TestCase
         $tester->assertCommandIsSuccessful();
         $decoded = json_decode($tester->getDisplay(), true);
         self::assertIsArray($decoded);
-        self::assertArrayHasKey('PageContentSize', $decoded);
+        self::assertArrayHasKey('specificationVersion', $decoded);
+        self::assertArrayHasKey('target', $decoded);
+        self::assertArrayHasKey('summary', $decoded);
+        self::assertArrayHasKey('rules', $decoded);
+        self::assertArrayHasKey('findings', $decoded);
+        $target = $decoded['target'] ?? null;
+        self::assertIsArray($target);
+        self::assertSame('html', $target['source'] ?? null);
     }
 
     public function testFailOnMissingFile(): void
@@ -32,6 +39,6 @@ final class AnalyzeFileCommandTest extends TestCase
         $tester->execute(['file' => __DIR__ . '/../../data/not-existing.html']);
 
         self::assertSame(1, $tester->getStatusCode());
-        self::assertStringContainsString('Can not read file', $tester->getDisplay());
+        self::assertStringContainsString('Cannot read file', $tester->getDisplay());
     }
 }

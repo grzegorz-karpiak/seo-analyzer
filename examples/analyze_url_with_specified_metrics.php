@@ -10,18 +10,16 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
+use SeoAnalyzer\AnalysisContext;
 use SeoAnalyzer\Analyzer;
-use SeoAnalyzer\Factor;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\Page;
 
 try {
-    $page = new Page('https://example.com');
-    $analyzer = new Analyzer($page);
-    $analyzer->metrics = $page->setMetrics([Factor::SSL, [Factor::DENSITY_PAGE => 'keywordDensity']]);
-    $results = $analyzer->analyze();
+    $context = AnalysisContext::fromUrl('https://example.com');
+    $analyzer = new Analyzer();
+    $report = $analyzer->analyze($context);
+    print_r($report->toArray());
 } catch (HttpException $e) {
     echo 'Error loading page: ' . $e->getMessage() . PHP_EOL;
 }
-
-print_r($results ?? []);

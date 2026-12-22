@@ -35,7 +35,7 @@ final class AnalyzeUrlCommand extends AbstractAnalyzeCommand
             throw new InvalidArgumentException('The url argument must be a string.');
         }
         try {
-            $results = (new Analyzer(null, $this->client))->analyzeUrl(
+            $report = (new Analyzer($this->client))->analyzeUrl(
                 $url,
                 $this->getStringOption($input, 'keyword'),
                 $this->getStringOption($input, 'locale')
@@ -44,7 +44,7 @@ final class AnalyzeUrlCommand extends AbstractAnalyzeCommand
             $output->writeln('<error>' . $e->getMessage() . '</error>');
             return Command::FAILURE;
         }
-        $this->printResults($input, $output, $results);
-        return $this->determineExitCode($input, $results);
+        $this->printResults($input, $output, $report);
+        return $this->determineExitCode($input, $report);
     }
 }

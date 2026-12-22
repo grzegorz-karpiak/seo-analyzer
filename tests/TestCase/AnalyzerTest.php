@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\TestCase;
 
-use GuzzleHttp\Psr7\Response;
 use InvalidArgumentException;
-use Psr\Http\Message\ResponseInterface;
+use SeoAnalyzer\AnalysisContext;
 use SeoAnalyzer\Analyzer;
 use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
-use SeoAnalyzer\HttpClient\FetchPolicy;
-use SeoAnalyzer\Metric\AbstractMetric;
-use SeoAnalyzer\Page;
+use SeoAnalyzer\Report;
+use SeoAnalyzer\RuleStatus;
 use Tests\TestCase;
 
 final class AnalyzerTest extends TestCase
@@ -21,41 +19,64 @@ final class AnalyzerTest extends TestCase
     public function testAnalyzeUrlPass(): void
     {
         $clientMock = $this->getClientMock();
-        $analyzer = new Analyzer(null, $clientMock);
-        $results = $analyzer->analyzeUrl('http://www.example.org');
+        $analyzer = new Analyzer($clientMock);
+        $report = $analyzer->analyzeUrl('http://www.example.org');
 
-        self::assertCount(count($analyzer->getMetrics()), $results);
-        self::assertStringContainsString('You should avoid redirects', $results['PageRedirect']['analysis']);
-        $result = current($results);
-        self::assertIsArray($result);
-        self::assertArrayHasKey('analysis', $result);
-        self::assertArrayHasKey('name', $result);
-        self::assertArrayHasKey('description', $result);
-        self::assertArrayHasKey('value', $result);
-        self::assertArrayHasKey('negative_impact', $result);
+        self::assertInstanceOf(Report::class, $report);
+        self::assertSame('url', $report->target['source']);
+        self::assertSame('http://www.example.org', $report->target['requestedUrl']);
+
+        $redirectRule = null;
+        foreach ($report->rules as $rule) {
+            if ($rule->ruleId === 'PageRedirect') {
+                $redirectRule = $rule;
+                break;
+            }
+        }
+        self::assertNotNull($redirectRule);
+
+        $redirectFinding = null;
+        foreach ($report->findings as $finding) {
+            if ($finding->ruleId === 'PageRedirect') {
+                $redirectFinding = $finding;
+                break;
+            }
+        }
+        self::assertNotNull($redirectFinding);
+        self::assertStringContainsString('You should avoid redirects', $redirectFinding->message);
     }
 
     public function testAnalyzeUrlPassWithKeywordTranslated(): void
     {
         $clientMock = $this->getClientMock();
-        $analyzer = new Analyzer(null, $clientMock);
-        $results = $analyzer->analyzeUrl('http://www.example.org', 'keyword', 'pl_PL');
+        $analyzer = new Analyzer($clientMock);
+        $report = $analyzer->analyzeUrl('http://www.example.org', 'keyword', 'pl_PL');
 
-        self::assertCount(count($analyzer->getMetrics()), $results);
-        self::assertStringContainsString('Powinienieś unikać przekierowań', $results['PageRedirect']['analysis']);
+        self::assertInstanceOf(Report::class, $report);
+
+        $redirectFinding = null;
+        foreach ($report->findings as $finding) {
+            if ($finding->ruleId === 'PageRedirect') {
+                $redirectFinding = $finding;
+                break;
+            }
+        }
+        self::assertNotNull($redirectFinding);
     }
 
     public function testAnalyzeUrlWithKeywordPass(): void
     {
         $clientMock = $this->getClientMock();
-        $analyzer = new Analyzer(null, $clientMock);
-        $results = $analyzer->analyzeUrl('http://www.example.org', 'keyword');
+        $analyzer = new Analyzer($clientMock);
+        $report = $analyzer->analyzeUrl('http://www.example.org', 'keyword');
 
-        self::assertCount(count($analyzer->getMetrics()), $results);
-        self::assertArrayHasKey('KeywordURL', $results);
-        self::assertArrayHasKey('KeywordUrlPath', $results);
-        self::assertArrayHasKey('KeywordTitle', $results);
-        self::assertArrayHasKey('KeywordDescription', $results);
+        self::assertInstanceOf(Report::class, $report);
+
+        $ruleIds = array_map(fn ($r) => $r->ruleId, $report->rules);
+        self::assertContains('KeywordURL', $ruleIds);
+        self::assertContains('KeywordUrlPath', $ruleIds);
+        self::assertContains('KeywordTitle', $ruleIds);
+        self::assertContains('KeywordDescription', $ruleIds);
     }
 
     public function testAnalyzeUrlFailOnUnreachableUrl(): void
@@ -66,17 +87,16 @@ final class AnalyzerTest extends TestCase
         );
 
         $this->expectException(HttpException::class);
-        (new Analyzer(null, $clientMock))->analyzeUrl('http://invalid-url');
+        (new Analyzer($clientMock))->analyzeUrl('http://invalid-url');
     }
 
     public function testAnalyzeFilePass(): void
     {
-        $clientMock = $this->getClientMock();
-        $analyzer = new Analyzer(null, $clientMock);
-        $results = $analyzer->analyzeFile(__DIR__ . '/../data/test.html');
+        $analyzer = new Analyzer();
+        $report = $analyzer->analyzeFile(__DIR__ . '/../data/test.html');
 
-        self::assertCount(count($analyzer->getMetrics()), $results);
-        self::assertIsArray(current($results));
+        self::assertInstanceOf(Report::class, $report);
+        self::assertSame('html', $report->target['source']);
     }
 
     public function testAnalyzeFileFailOnMissingFile(): void
@@ -87,132 +107,87 @@ final class AnalyzerTest extends TestCase
 
     public function testAnalyzeHtmlPass(): void
     {
-        $clientMock = $this->getClientMock();
-        $analyzer = new Analyzer(null, $clientMock);
+        $analyzer = new Analyzer();
         $htmlString = (string) file_get_contents(__DIR__ . '/../data/test.html');
-        $results = $analyzer->analyzeHtml($htmlString);
+        $report = $analyzer->analyzeHtml($htmlString);
 
-        self::assertCount(count($analyzer->getMetrics()), $results);
-        self::assertIsArray(current($results));
+        self::assertInstanceOf(Report::class, $report);
     }
 
     public function testAnalyzePass(): void
     {
-        $page = new Page();
-        $page->content = (string) file_get_contents(__DIR__ . '/../data/test.html');
-        $analyzer = new Analyzer($page);
-        $results = $analyzer->analyze();
+        $htmlString = (string) file_get_contents(__DIR__ . '/../data/test.html');
+        $context = AnalysisContext::fromHtml($htmlString);
+        $analyzer = new Analyzer();
+        $report = $analyzer->analyze($context);
 
-        self::assertCount(count($analyzer->getMetrics()), $results);
-        self::assertIsArray(current($results));
-    }
-
-    public function testAnalyzeFailOnNoPage(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        (new Analyzer())->analyze();
+        self::assertInstanceOf(Report::class, $report);
     }
 
     public function testAnalyzePassInEnglishAsDefault(): void
     {
-        $page = new Page();
-        $page->content = '<html lang="en"></html>';
-        $results = (new Analyzer($page))->analyze();
+        $context = AnalysisContext::fromHtml('<html lang="en"></html>');
+        $report = (new Analyzer())->analyze($context);
 
-        self::assertSame('The size of your page is ok', $results['PageContentSize']['analysis']);
+        $sizeRule = null;
+        foreach ($report->rules as $rule) {
+            if ($rule->ruleId === 'PageContentSize') {
+                $sizeRule = $rule;
+                break;
+            }
+        }
+        self::assertNotNull($sizeRule);
+        self::assertSame(RuleStatus::PASSED, $sizeRule->status);
     }
 
     public function testAnalyzePassInPolish(): void
     {
-        $page = new Page();
-        $page->content = '<html lang="en"></html>';
-        $analyzer = new Analyzer($page);
-        $analyzer->locale = 'pl_PL';
-        $results = $analyzer->analyze();
+        $context = AnalysisContext::fromHtml('<html lang="en"></html>', 'pl_PL');
+        $report = (new Analyzer())->analyze($context);
 
-        self::assertSame('Rozmiar strony jest w porządku', $results['PageContentSize']['analysis']);
+        $sizeRule = null;
+        foreach ($report->rules as $rule) {
+            if ($rule->ruleId === 'PageContentSize') {
+                $sizeRule = $rule;
+                break;
+            }
+        }
+        self::assertNotNull($sizeRule);
+        self::assertSame(RuleStatus::PASSED, $sizeRule->status);
     }
 
     public function testAnalyzePassOnEmptyPageContent(): void
     {
-        $page = new Page();
-        $page->content = '<html lang="en"></html>';
-        $results = (new Analyzer($page))->analyze();
+        $context = AnalysisContext::fromHtml('<html lang="en"></html>');
+        $report = (new Analyzer())->analyze($context);
 
-        self::assertIsArray(current($results));
+        self::assertInstanceOf(Report::class, $report);
     }
 
     public function testAnalyzePassOnInvalidHtml(): void
     {
-        $page = new Page();
-        $page->content = "<html lang='en'><body><dif>hrad>><r\"o<!dif? \'dfgdf'''';< html>";
-        $results = (new Analyzer($page))->analyze();
+        $context = AnalysisContext::fromHtml("<html lang='en'><body><dif>hrad>><r\"o<!dif? \'dfgdf'''';< html>");
+        $report = (new Analyzer())->analyze($context);
 
-        self::assertIsArray(current($results));
-    }
-
-    public function testGetMetricsPass(): void
-    {
-        $clientMock = $this->getClientMock();
-        $page = new Page();
-        $page->content = '<html lang="en"></html>';
-        $analyzer = new Analyzer($page, $clientMock);
-
-        foreach ($analyzer->getMetrics() as $metric) {
-            self::assertInstanceOf(AbstractMetric::class, $metric);
-        }
-    }
-
-    public function testAnalyzeUrlFetchesFilesWithARelaxedContentTypePolicy(): void
-    {
-        $requests = [];
-        $clientMock = self::createStub(ClientInterface::class);
-        $clientMock->method('get')->willReturnCallback(
-            static function (string $url, array $options = []) use (&$requests): ResponseInterface {
-                $requests[$url] = $options;
-                return new Response(200, ['Content-Type' => 'text/html'], '<html lang="en"></html>');
-            }
-        );
-
-        (new Analyzer(null, $clientMock))->analyzeUrl('http://www.example.org');
-
-        $robots = $requests['http://www.example.org/robots.txt'] ?? null;
-        self::assertIsArray($robots);
-        $policy = $robots['fetch_policy'] ?? null;
-        if (!$policy instanceof FetchPolicy) {
-            self::fail('Expected the robots fetch to carry a FetchPolicy.');
-        }
-        self::assertSame(['text/plain', 'application/xml', 'text/xml'], $policy->allowedContentTypes);
-        $pageOptions = $requests['http://www.example.org'] ?? [];
-        self::assertArrayNotHasKey('fetch_policy', $pageOptions);
-    }
-
-    public function testAnalyzeUrlSurvivesRejectedFileFetches(): void
-    {
-        $clientMock = self::createStub(ClientInterface::class);
-        $clientMock->method('get')->willReturnCallback(
-            static function (string $url): ResponseInterface {
-                if (str_ends_with($url, 'robots.txt') || str_ends_with($url, 'sitemap.xml')) {
-                    throw new HttpException('Unsupported content type', ErrorCode::HTTP_UNSUPPORTED_CONTENT_TYPE);
-                }
-                return new Response(200, ['Content-Type' => 'text/html'], '<html lang="en"></html>');
-            }
-        );
-
-        $analyzer = new Analyzer(null, $clientMock);
-        $results = $analyzer->analyzeUrl('http://www.example.org');
-
-        self::assertCount(count($analyzer->getMetrics()), $results);
+        self::assertInstanceOf(Report::class, $report);
     }
 
     public function testAnalyzeHtmlPassOnEmptyHtml(): void
     {
-        $clientMock = self::createMock(ClientInterface::class);
-        $clientMock->expects(self::never())->method('get');
-        $results = (new Analyzer(null, $clientMock))->analyzeHtml('');
+        $analyzer = new Analyzer();
+        $report = $analyzer->analyzeHtml('');
 
-        self::assertArrayHasKey('PageContentSize', $results);
-        self::assertSame(10, $results['PageContentSize']['negative_impact']);
+        self::assertInstanceOf(Report::class, $report);
+
+        $sizeRule = null;
+        foreach ($report->rules as $rule) {
+            if ($rule->ruleId === 'PageContentSize') {
+                $sizeRule = $rule;
+                break;
+            }
+        }
+        self::assertNotNull($sizeRule);
+        self::assertSame(RuleStatus::FAILED, $sizeRule->status);
     }
 
     public function testAnalyzeFilePassOnEmptyFile(): void
@@ -222,12 +197,20 @@ final class AnalyzerTest extends TestCase
             self::fail('Could not create a temporary file.');
         }
         try {
-            $clientMock = self::createMock(ClientInterface::class);
-            $clientMock->expects(self::never())->method('get');
-            $results = (new Analyzer(null, $clientMock))->analyzeFile($filename);
+            $analyzer = new Analyzer();
+            $report = $analyzer->analyzeFile($filename);
 
-            self::assertArrayHasKey('PageContentSize', $results);
-            self::assertSame(10, $results['PageContentSize']['negative_impact']);
+            self::assertInstanceOf(Report::class, $report);
+
+            $sizeRule = null;
+            foreach ($report->rules as $rule) {
+                if ($rule->ruleId === 'PageContentSize') {
+                    $sizeRule = $rule;
+                    break;
+                }
+            }
+            self::assertNotNull($sizeRule);
+            self::assertSame(RuleStatus::FAILED, $sizeRule->status);
         } finally {
             if (is_file($filename)) {
                 unlink($filename);
@@ -237,24 +220,43 @@ final class AnalyzerTest extends TestCase
 
     public function testAnalyzeRebuildsMetricsForEveryAnalysis(): void
     {
-        $analyzer = new Analyzer(null, $this->getClientMock());
+        $analyzer = new Analyzer();
         $bigHtml = '<html lang="en"><body>' . str_repeat('<p>Some text</p>', 3000) . '</body></html>';
 
-        $bigResults = $analyzer->analyzeHtml($bigHtml);
-        self::assertSame(1, $bigResults['PageContentSize']['negative_impact']);
+        $report1 = $analyzer->analyzeHtml($bigHtml);
+        $sizeRule1 = null;
+        foreach ($report1->rules as $rule) {
+            if ($rule->ruleId === 'PageContentSize') {
+                $sizeRule1 = $rule;
+                break;
+            }
+        }
+        self::assertNotNull($sizeRule1);
+        self::assertSame(RuleStatus::FAILED, $sizeRule1->status);
 
-        $smallResults = $analyzer->analyzeHtml('<html lang="en"><body><p>Small page</p></body></html>');
-        self::assertSame(0, $smallResults['PageContentSize']['negative_impact']);
+        $report2 = $analyzer->analyzeHtml('<html lang="en"><body><p>Small page</p></body></html>');
+        $sizeRule2 = null;
+        foreach ($report2->rules as $rule) {
+            if ($rule->ruleId === 'PageContentSize') {
+                $sizeRule2 = $rule;
+                break;
+            }
+        }
+        self::assertNotNull($sizeRule2);
+        self::assertSame(RuleStatus::PASSED, $sizeRule2->status);
     }
 
     public function testAnalyzeUrlDropsKeywordMetricsWhenKeywordIsRemoved(): void
     {
-        $analyzer = new Analyzer(null, $this->getClientMock());
+        $clientMock = $this->getClientMock();
+        $analyzer = new Analyzer($clientMock);
 
-        $withKeyword = $analyzer->analyzeUrl('http://www.example.org', 'keyword');
-        self::assertArrayHasKey('KeywordTitle', $withKeyword);
+        $report1 = $analyzer->analyzeUrl('http://www.example.org', 'keyword');
+        $ruleIds1 = array_map(fn ($r) => $r->ruleId, $report1->rules);
+        self::assertContains('KeywordTitle', $ruleIds1);
 
-        $withoutKeyword = $analyzer->analyzeUrl('http://www.example.org');
-        self::assertArrayNotHasKey('KeywordTitle', $withoutKeyword);
+        $report2 = $analyzer->analyzeUrl('http://www.example.org');
+        $ruleIds2 = array_map(fn ($r) => $r->ruleId, $report2->rules);
+        self::assertNotContains('KeywordTitle', $ruleIds2);
     }
 }

@@ -74,6 +74,7 @@
   },
   "require-dev": {
     "friendsofphp/php-cs-fixer": "^3.95",
+    "justinrainbow/json-schema": "^5.2",
     "phpstan/phpstan": "^2.4",
     "phpstan/phpstan-strict-rules": "^2.1",
     "phpunit/phpunit": "^13.0"

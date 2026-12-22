@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seo-analyzer.dev/specification/finding.schema.json",
+  "title": "SEO Analyzer Finding and RuleResult",
+  "type": "object",
+  "$defs": {
+    "RuleResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ruleId", "status"],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "description": "Stable, language-neutral rule identifier (e.g., PageRedirect, meta.title.missing)",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)*$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["passed", "failed", "skipped", "not_applicable", "error"],
+          "description": "Rule execution status"
+        },
+        "errorCode": {
+          "type": ["string", "null"],
+          "description": "Error code when status is 'error' (from errors.schema.json)",
+          "pattern": "^[A-Z_]+$"
+        },
+        "durationMs": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "Rule execution duration in milliseconds"
+        }
+      }
+    },
+    "Finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ruleId", "code", "severity", "message", "recommendation", "evidence"],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "description": "Stable, language-neutral rule identifier (e.g., PageRedirect, meta.title.missing)",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)*$"
+        },
+        "code": {
+          "type": "string",
+          "description": "Stable issue code within the rule",
+          "pattern": "^[A-Z_]+$"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["error", "warning", "info"],
+          "description": "Finding severity"
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable description of the issue (localizable)"
+        },
+        "recommendation": {
+          "type": "string",
+          "description": "Human-readable recommendation (localizable)"
+        },
+        "evidence": {
+          "type": "object",
+          "description": "Structured evidence - concise and safe, no full HTML or secrets",
+          "properties": {}
+        }
+      }
+    }
+  }
+}

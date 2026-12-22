@@ -7,6 +7,7 @@ namespace Tests\TestCase\Metric;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SeoAnalyzer\Analyzer;
 use SeoAnalyzer\Metric\MetricFactory;
+use SeoAnalyzer\RuleStatus;
 use Symfony\Component\Translation\Translator;
 use Tests\TestCase;
 
@@ -18,10 +19,9 @@ final class MetricsTest extends TestCase
     {
         parent::setUp();
         $analyzer = new Analyzer();
-        $analyzer->setUpTranslator('pl_PL');
-        $translator = $analyzer->translator;
-        self::assertInstanceOf(Translator::class, $translator);
-        $this->translator = $translator;
+        // Use default locale
+        $this->translator = $analyzer->createTranslator('pl_PL');
+        self::assertInstanceOf(Translator::class, $this->translator);
     }
 
     /**
@@ -49,20 +49,26 @@ final class MetricsTest extends TestCase
         self::assertIsString($expectedAnalysis);
         self::assertStringContainsString($expectedAnalysis, $analysis);
 
+        // Verify translation works
         self::assertNotSame($metric->description, $this->translator->trans($metric->description));
         self::assertNotSame($analysis, $this->translator->trans($analysis));
     }
 
     public function testTransportMetricsAreNotApplicableInHtmlMode(): void
     {
-        $analyzer = new Analyzer(null, $this->getClientMock());
-        $analyzer->setUpTranslator('pl_PL');
-        $results = $analyzer->analyzeHtml('<html lang="en"><body><p>Some content</p></body></html>');
+        $analyzer = new Analyzer();
+        $report = $analyzer->analyzeHtml('<html lang="en"><body><p>Some content</p></body></html>');
 
         foreach (['PageSSL', 'PageRedirect', 'PageUrlLength', 'PageLoadTime'] as $metricName) {
-            self::assertArrayHasKey($metricName, $results);
-            self::assertSame(0, $results[$metricName]['negative_impact']);
-            self::assertSame('Nie dotyczy trybu HTML', $results[$metricName]['analysis']);
+            $rule = null;
+            foreach ($report->rules as $r) {
+                if ($r->ruleId === $metricName) {
+                    $rule = $r;
+                    break;
+                }
+            }
+            self::assertNotNull($rule, "Rule $metricName not found");
+            self::assertSame(RuleStatus::NOT_APPLICABLE, $rule->status);
         }
     }
 

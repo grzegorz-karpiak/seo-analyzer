@@ -35,7 +35,7 @@ final class AnalyzeFileCommand extends AbstractAnalyzeCommand
             throw new InvalidArgumentException('The file argument must be a string.');
         }
         try {
-            $results = (new Analyzer(null, $this->client))->analyzeFile(
+            $report = (new Analyzer($this->client))->analyzeFile(
                 $file,
                 $this->getStringOption($input, 'locale')
             );
@@ -43,7 +43,7 @@ final class AnalyzeFileCommand extends AbstractAnalyzeCommand
             $output->writeln('<error>' . $e->getMessage() . '</error>');
             return Command::FAILURE;
         }
-        $this->printResults($input, $output, $results);
-        return $this->determineExitCode($input, $results);
+        $this->printResults($input, $output, $report);
+        return $this->determineExitCode($input, $report);
     }
 }
