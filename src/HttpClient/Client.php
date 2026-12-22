@@ -43,7 +43,7 @@ use SeoAnalyzer\HttpClient\Exception\InputException;
  * }
  * @phpstan-type RequestHandler callable(RequestInterface, array<array-key, mixed>): PromiseInterface<ResponseInterface, mixed>
  */
-class Client implements ClientInterface, RedirectHistoryAwareInterface
+class Client implements FetcherInterface
 {
     private const USER_AGENT = 'grgk-seo-analyzer/2.0';
 
@@ -129,11 +129,20 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
     }
 
     /**
-     * @inheritdoc
+     * Fetches a URL and returns the raw PSR-7 response.
      *
      * Redirects are followed here, one validated hop at a time, so every target
      * passes the same scheme, credential and destination checks as the original
      * URL. The hop count is capped by {@see FetchPolicy::$maxRedirects}.
+     *
+     * @param string $url
+     * @param RequestOptions $options Request options, overriding the defaults.
+     *        `allow_redirects: false` disables following redirects; the cap comes
+     *        from the effective `FetchPolicy`. A `fetch_policy` replaces the
+     *        client's policy for this request only.
+     * @return ResponseInterface
+     * @throws HttpException
+     * @throws InputException When the URL is not an absolute http/https URL without credentials.
      */
     public function get(string $url, array $options = []): ResponseInterface
     {
@@ -191,6 +200,41 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
             }
             $currentUrl = $nextUrl;
         }
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function fetch(string $url, array $options = []): FetchResponse
+    {
+        $startTime = microtime(true);
+        $response = $this->get($url, $options);
+        $loadTime = microtime(true) - $startTime;
+
+        $redirectChain = array_values(array_map(strval(...), $this->getRedirectHistory($response)));
+        $finalUrl = $redirectChain === [] ? $url : (string) end($redirectChain);
+
+        $headers = [];
+        foreach ($response->getHeaders() as $name => $values) {
+            $headers[(string) $name] = array_map(strval(...), $values);
+        }
+
+        $body = $response->getBody();
+        try {
+            $content = $body->getContents();
+        } finally {
+            // Release the connection even when the size limit aborts the read.
+            $body->close();
+        }
+
+        return new FetchResponse(
+            finalUrl: $finalUrl,
+            statusCode: $response->getStatusCode(),
+            headers: $headers,
+            body: $content,
+            redirectChain: $redirectChain,
+            loadTime: round($loadTime, 4),
+        );
     }
 
     /**
@@ -378,7 +422,7 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
     }
 
     /**
-     * Keeps the redirect history readable through RedirectHistoryAwareInterface.
+     * Stores the redirect history in the response headers.
      *
      * @param list<string> $history
      * @param list<string> $statusHistory
@@ -602,7 +646,10 @@ class Client implements ClientInterface, RedirectHistoryAwareInterface
     }
 
     /**
-     * @inheritdoc
+     * Returns the redirect history stored in a response.
+     *
+     * @param ResponseInterface $response
+     * @return string[]
      */
     public function getRedirectHistory(ResponseInterface $response): array
     {

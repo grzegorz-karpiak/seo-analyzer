@@ -15,7 +15,7 @@ final class PageTest extends TestCase
     {
         $url = 'https://www.example.org';
         $html = '<html lang="en"><body><p>testing</p></body></html>';
-        $clientMock = $this->getClientMock($html);
+        $clientMock = $this->getFetcherMock($html);
         $page = new Page($url, 'en_GB', $clientMock);
 
         self::assertSame($html, $page->content);
@@ -33,7 +33,7 @@ final class PageTest extends TestCase
     public function testGetMetricsPassWithUrl(): void
     {
         $html = '<html lang="en"><body><p>testing</p></body></html>';
-        $clientMock = $this->getClientMock($html);
+        $clientMock = $this->getFetcherMock($html);
         $page = new Page(null, null, $clientMock);
         $page->url = 'http://www.example.org';
 
@@ -44,7 +44,7 @@ final class PageTest extends TestCase
     {
         $registry = new RuleRegistry(['page.meta' => SizeMetric::class]);
         $html = '<html lang="en"><head><title>Example</title></head></html>';
-        $page = new Page('https://www.example.org', [], $this->getClientMock($html), null, $registry);
+        $page = new Page('https://www.example.org', [], $this->getFetcherMock($html), null, $registry);
 
         $metrics = $page->setMetrics(['meta']);
 

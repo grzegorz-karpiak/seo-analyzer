@@ -7,7 +7,6 @@ namespace Tests\TestCase;
 use InvalidArgumentException;
 use SeoAnalyzer\AnalysisContext;
 use SeoAnalyzer\Analyzer;
-use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\FetcherInterface;
@@ -20,7 +19,7 @@ final class AnalyzerTest extends TestCase
 {
     public function testAnalyzeUrlPass(): void
     {
-        $clientMock = $this->getClientMock();
+        $clientMock = $this->getFetcherMock();
         $analyzer = new Analyzer($clientMock);
         $report = $analyzer->analyzeUrl('http://www.example.org');
 
@@ -30,7 +29,7 @@ final class AnalyzerTest extends TestCase
 
         $redirectRule = null;
         foreach ($report->rules as $rule) {
-            if ($rule->ruleId === 'PageRedirect') {
+            if ($rule->ruleId === 'http.redirect') {
                 $redirectRule = $rule;
                 break;
             }
@@ -39,7 +38,7 @@ final class AnalyzerTest extends TestCase
 
         $redirectFinding = null;
         foreach ($report->findings as $finding) {
-            if ($finding->ruleId === 'PageRedirect') {
+            if ($finding->ruleId === 'http.redirect') {
                 $redirectFinding = $finding;
                 break;
             }
@@ -69,7 +68,7 @@ final class AnalyzerTest extends TestCase
 
     public function testAnalyzeUrlPassWithKeywordTranslated(): void
     {
-        $clientMock = $this->getClientMock();
+        $clientMock = $this->getFetcherMock();
         $analyzer = new Analyzer($clientMock);
         $report = $analyzer->analyzeUrl('http://www.example.org', 'keyword', 'pl_PL');
 
@@ -77,7 +76,7 @@ final class AnalyzerTest extends TestCase
 
         $redirectFinding = null;
         foreach ($report->findings as $finding) {
-            if ($finding->ruleId === 'PageRedirect') {
+            if ($finding->ruleId === 'http.redirect') {
                 $redirectFinding = $finding;
                 break;
             }
@@ -87,28 +86,28 @@ final class AnalyzerTest extends TestCase
 
     public function testAnalyzeUrlWithKeywordPass(): void
     {
-        $clientMock = $this->getClientMock();
+        $clientMock = $this->getFetcherMock();
         $analyzer = new Analyzer($clientMock);
         $report = $analyzer->analyzeUrl('http://www.example.org', 'keyword');
 
         self::assertInstanceOf(Report::class, $report);
 
         $ruleIds = array_map(fn ($r) => $r->ruleId, $report->rules);
-        self::assertContains('KeywordURL', $ruleIds);
-        self::assertContains('KeywordUrlPath', $ruleIds);
-        self::assertContains('KeywordTitle', $ruleIds);
-        self::assertContains('KeywordDescription', $ruleIds);
+        self::assertContains('keyword.url', $ruleIds);
+        self::assertContains('keyword.url_path', $ruleIds);
+        self::assertContains('keyword.title', $ruleIds);
+        self::assertContains('keyword.description', $ruleIds);
     }
 
     public function testAnalyzeUrlFailOnUnreachableUrl(): void
     {
-        $clientMock = self::createStub(ClientInterface::class);
-        $clientMock->method('get')->willThrowException(
+        $fetcherMock = self::createStub(FetcherInterface::class);
+        $fetcherMock->method('fetch')->willThrowException(
             new HttpException('Connection failed', ErrorCode::HTTP_NETWORK_FAILURE)
         );
 
         $this->expectException(HttpException::class);
-        (new Analyzer($clientMock))->analyzeUrl('http://invalid-url');
+        (new Analyzer($fetcherMock))->analyzeUrl('http://invalid-url');
     }
 
     public function testAnalyzeFilePass(): void
@@ -152,7 +151,7 @@ final class AnalyzerTest extends TestCase
 
         $sizeRule = null;
         foreach ($report->rules as $rule) {
-            if ($rule->ruleId === 'PageContentSize') {
+            if ($rule->ruleId === 'content.size') {
                 $sizeRule = $rule;
                 break;
             }
@@ -168,7 +167,7 @@ final class AnalyzerTest extends TestCase
 
         $sizeRule = null;
         foreach ($report->rules as $rule) {
-            if ($rule->ruleId === 'PageContentSize') {
+            if ($rule->ruleId === 'content.size') {
                 $sizeRule = $rule;
                 break;
             }
@@ -202,7 +201,7 @@ final class AnalyzerTest extends TestCase
 
         $sizeRule = null;
         foreach ($report->rules as $rule) {
-            if ($rule->ruleId === 'PageContentSize') {
+            if ($rule->ruleId === 'content.size') {
                 $sizeRule = $rule;
                 break;
             }
@@ -225,7 +224,7 @@ final class AnalyzerTest extends TestCase
 
             $sizeRule = null;
             foreach ($report->rules as $rule) {
-                if ($rule->ruleId === 'PageContentSize') {
+                if ($rule->ruleId === 'content.size') {
                     $sizeRule = $rule;
                     break;
                 }
@@ -247,7 +246,7 @@ final class AnalyzerTest extends TestCase
         $report1 = $analyzer->analyzeHtml($bigHtml);
         $sizeRule1 = null;
         foreach ($report1->rules as $rule) {
-            if ($rule->ruleId === 'PageContentSize') {
+            if ($rule->ruleId === 'content.size') {
                 $sizeRule1 = $rule;
                 break;
             }
@@ -258,7 +257,7 @@ final class AnalyzerTest extends TestCase
         $report2 = $analyzer->analyzeHtml('<html lang="en"><body><p>Small page</p></body></html>');
         $sizeRule2 = null;
         foreach ($report2->rules as $rule) {
-            if ($rule->ruleId === 'PageContentSize') {
+            if ($rule->ruleId === 'content.size') {
                 $sizeRule2 = $rule;
                 break;
             }
@@ -269,15 +268,15 @@ final class AnalyzerTest extends TestCase
 
     public function testAnalyzeUrlDropsKeywordMetricsWhenKeywordIsRemoved(): void
     {
-        $clientMock = $this->getClientMock();
+        $clientMock = $this->getFetcherMock();
         $analyzer = new Analyzer($clientMock);
 
         $report1 = $analyzer->analyzeUrl('http://www.example.org', 'keyword');
         $ruleIds1 = array_map(fn ($r) => $r->ruleId, $report1->rules);
-        self::assertContains('KeywordTitle', $ruleIds1);
+        self::assertContains('keyword.title', $ruleIds1);
 
         $report2 = $analyzer->analyzeUrl('http://www.example.org');
         $ruleIds2 = array_map(fn ($r) => $r->ruleId, $report2->rules);
-        self::assertNotContains('KeywordTitle', $ruleIds2);
+        self::assertNotContains('keyword.title', $ruleIds2);
     }
 }

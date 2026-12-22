@@ -1,0 +1,196 @@
+{
+  "specVersion": "1.0.0",
+  "severityPolicy": "error when the metric impact is greater than 5, warning otherwise",
+  "rules": [
+    {
+      "id": "http.ssl",
+      "metric": "page.ssl",
+      "legacyIds": ["PageSSL"],
+      "category": "transport",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed", "not_applicable"],
+      "evidence": ["value", "impact"],
+      "limitations": "Checks the scheme and one HTTPS probe; the certificate chain is not validated."
+    },
+    {
+      "id": "http.redirect",
+      "metric": "page.redirect",
+      "legacyIds": ["PageRedirect"],
+      "category": "transport",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed", "not_applicable"],
+      "evidence": ["value", "impact"],
+      "limitations": "Reports that a redirect happened; the redirect type and intermediate hops are not judged."
+    },
+    {
+      "id": "url.length",
+      "metric": "page.url.length",
+      "legacyIds": ["PageUrlLength"],
+      "category": "url",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed", "not_applicable"],
+      "evidence": ["value", "impact"],
+      "limitations": "Host plus path length only; the query string is excluded."
+    },
+    {
+      "id": "page.load_time",
+      "metric": "page.loadtime",
+      "legacyIds": ["PageLoadTime"],
+      "category": "performance",
+      "severities": ["warning", "error"],
+      "statuses": ["passed", "failed", "not_applicable"],
+      "evidence": ["value", "impact"],
+      "limitations": "Wall-clock fetch time, cached for 300 seconds; not a Core Web Vitals measurement."
+    },
+    {
+      "id": "meta.tags",
+      "metric": "page.meta",
+      "legacyIds": ["PageMeta"],
+      "category": "metadata",
+      "severities": ["warning", "error"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Presence and length of the title and description only; no keyword, uniqueness or Open Graph checks."
+    },
+    {
+      "id": "structure.headings",
+      "metric": "page.headers",
+      "legacyIds": ["PageHeaders"],
+      "category": "structure",
+      "severities": ["warning", "error"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Counts H1-H3 only; heading order and hierarchy are not checked."
+    },
+    {
+      "id": "content.size",
+      "metric": "page.content.size",
+      "legacyIds": ["PageContentSize"],
+      "category": "content",
+      "severities": ["warning", "error"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Counts HTML characters, not the transferred bytes."
+    },
+    {
+      "id": "content.ratio",
+      "metric": "page.content.ratio",
+      "legacyIds": ["PageContentRatio"],
+      "category": "content",
+      "severities": ["warning", "error"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Text to markup ratio is a heuristic, not a ranking factor."
+    },
+    {
+      "id": "images.alt",
+      "metric": "page.alts",
+      "legacyIds": ["PageAlts"],
+      "category": "images",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Counts images with an empty alt attribute; the quality of the alt text is not judged."
+    },
+    {
+      "id": "keyword.density",
+      "metric": "page.keyworddensity",
+      "legacyIds": ["PageKeywordDensity"],
+      "category": "keyword",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Word frequency heuristic (D-006); not a ranking factor. Runs without a focus keyword."
+    },
+    {
+      "id": "keyword.density.focus",
+      "metric": "page.keyworddensity",
+      "legacyIds": ["KeywordDensityKeyword"],
+      "category": "keyword",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Substring matching without stemming; runs only when a focus keyword is supplied."
+    },
+    {
+      "id": "keyword.headings.density",
+      "metric": "page.headerskeyworddensity",
+      "legacyIds": ["PageHeadersKeywordDensity"],
+      "category": "keyword",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Header keyword frequency heuristic; runs only when a focus keyword is supplied."
+    },
+    {
+      "id": "keyword.url",
+      "metric": "page.keyword",
+      "legacyIds": ["KeywordURL"],
+      "category": "keyword",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Case-insensitive substring match on the host; runs only when a focus keyword is supplied."
+    },
+    {
+      "id": "keyword.url_path",
+      "metric": "page.keyword",
+      "legacyIds": ["KeywordUrlPath"],
+      "category": "keyword",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Case-insensitive substring match on the path; runs only when a focus keyword is supplied."
+    },
+    {
+      "id": "keyword.title",
+      "metric": "page.keyword",
+      "legacyIds": ["KeywordTitle"],
+      "category": "keyword",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Case-insensitive substring match on the title; runs only when a focus keyword is supplied."
+    },
+    {
+      "id": "keyword.description",
+      "metric": "page.keyword",
+      "legacyIds": ["KeywordDescription"],
+      "category": "keyword",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Case-insensitive substring match on the description; runs only when a focus keyword is supplied."
+    },
+    {
+      "id": "keyword.headings",
+      "metric": "page.keyword.headers",
+      "legacyIds": ["PageKeywordHeaders"],
+      "category": "keyword",
+      "severities": ["warning", "error"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Checks H1 and H2 only; runs only when a focus keyword is supplied."
+    },
+    {
+      "id": "resources.robots",
+      "metric": "file.robots",
+      "legacyIds": ["FileRobots"],
+      "category": "resources",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Substring check for 'Disallow: /'; user-agent groups are not parsed, so bot-specific rules can be misreported."
+    },
+    {
+      "id": "resources.sitemap",
+      "metric": "file.sitemap",
+      "legacyIds": ["FileSitemap"],
+      "category": "resources",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed"],
+      "evidence": ["value", "impact"],
+      "limitations": "Only checks that the file has content; XML and sitemap-index validity are not checked."
+    }
+  ]
+}

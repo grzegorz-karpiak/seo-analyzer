@@ -1,6 +1,6 @@
 # Architecture Overview
 
-This document describes the canonical cross-language architecture for SEO Analyzer. The machine-readable contract lives in this directory: `report.schema.json`, `finding.schema.json`, `errors.schema.json` and `VERSION`.
+This document describes the canonical cross-language architecture for SEO Analyzer. The machine-readable contract lives in this directory: `report.schema.json`, `finding.schema.json`, `errors.schema.json`, `rules.json` and `VERSION`.
 
 ## Input Modes
 
@@ -54,9 +54,12 @@ Stable values:
 
 ## Rule Identity
 
-- `ruleId` is stable and language-neutral (e.g., `PageRedirect`, `meta.title.missing`)
-- Rule category and rule purpose are language-neutral
-- A rule may produce zero, one, or multiple findings
+- `ruleId` is stable and language-neutral: lowercase ASCII, dot-separated, area first (e.g. `http.redirect`, `meta.tags`, `keyword.density.focus`).
+- `rules.json` is the catalog of every built-in rule with its metric key, legacy name, category, possible severities and statuses, and limitations; `rules.md` is the human-readable mirror.
+- IDs are frozen with specification 1.0.0: a rename needs a specification major.
+- `Finding.code` is the stable issue code within a rule: uppercase with underscores (`META_TAGS`, `HTTP_REDIRECT`).
+- Rule category and rule purpose are language-neutral.
+- A rule may produce zero, one, or multiple findings.
 
 ## Error Semantics
 

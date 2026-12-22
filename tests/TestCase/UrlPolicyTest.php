@@ -17,10 +17,10 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use SeoAnalyzer\Factor;
 use SeoAnalyzer\HttpClient\Client;
-use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
+use SeoAnalyzer\HttpClient\FetcherInterface;
 use SeoAnalyzer\HttpClient\FetchPolicy;
 use SeoAnalyzer\HttpClient\HostResolverInterface;
 use SeoAnalyzer\HttpClient\SystemHostResolver;
@@ -127,11 +127,11 @@ final class UrlPolicyTest extends TestCase
     #[DataProvider('rejectedUrlProvider')]
     public function testPageRejectsUrl(string $url, ErrorCode $expectedErrorCode): void
     {
-        $clientMock = $this->createMock(ClientInterface::class);
-        $clientMock->expects(self::never())->method('get');
+        $fetcherMock = $this->createMock(FetcherInterface::class);
+        $fetcherMock->expects(self::never())->method('fetch');
 
         try {
-            new Page($url, null, $clientMock);
+            new Page($url, null, $fetcherMock);
             self::fail(sprintf('Expected InputException for "%s".', $url));
         } catch (InputException $e) {
             self::assertSame($expectedErrorCode, $e->errorCode());
@@ -152,21 +152,21 @@ final class UrlPolicyTest extends TestCase
     #[DataProvider('acceptedPageUrlProvider')]
     public function testPageAcceptsAllowedUrl(string $url): void
     {
-        $page = new Page($url, null, $this->getClientMock());
+        $page = new Page($url, null, $this->getFetcherMock());
 
         self::assertSame($url, $page->url);
     }
 
     public function testPageAddsHttpSchemeWhenMissing(): void
     {
-        $page = new Page('example.com', null, $this->getClientMock());
+        $page = new Page('example.com', null, $this->getFetcherMock());
 
         self::assertSame('http://example.com', $page->url);
     }
 
     public function testPageMarksHttpsUrlAsSsl(): void
     {
-        $page = new Page('https://example.com', null, $this->getClientMock());
+        $page = new Page('https://example.com', null, $this->getFetcherMock());
 
         self::assertTrue($page->getFactor(Factor::SSL));
     }

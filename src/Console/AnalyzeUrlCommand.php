@@ -7,8 +7,8 @@ namespace SeoAnalyzer\Console;
 use InvalidArgumentException;
 use SeoAnalyzer\AnalysisOptions;
 use SeoAnalyzer\Analyzer;
-use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
+use SeoAnalyzer\HttpClient\FetcherInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -19,7 +19,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'analyze', description: 'Analyzes a web page under the given URL')]
 final class AnalyzeUrlCommand extends AbstractAnalyzeCommand
 {
-    public function __construct(private readonly ?ClientInterface $client = null)
+    public function __construct(private readonly ?FetcherInterface $fetcher = null)
     {
         parent::__construct();
     }
@@ -43,7 +43,7 @@ final class AnalyzeUrlCommand extends AbstractAnalyzeCommand
             throw new InvalidArgumentException('The url argument must be a string.');
         }
         try {
-            $report = (new Analyzer($this->client))->analyzeUrl(
+            $report = (new Analyzer($this->fetcher))->analyzeUrl(
                 $url,
                 $this->getStringOption($input, 'keyword'),
                 $this->getStringOption($input, 'locale'),

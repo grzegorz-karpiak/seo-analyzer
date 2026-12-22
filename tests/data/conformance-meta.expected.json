@@ -1,0 +1,71 @@
+{
+    "specificationVersion": "0.0.0",
+    "target": {
+        "requestedUrl": null,
+        "finalUrl": null,
+        "source": "html"
+    },
+    "response": null,
+    "summary": {
+        "rulesTotal": 9,
+        "passed": 4,
+        "failed": 1,
+        "skipped": 0,
+        "notApplicable": 4,
+        "errors": 0
+    },
+    "rules": [
+        {
+            "ruleId": "http.ssl",
+            "status": "not_applicable"
+        },
+        {
+            "ruleId": "http.redirect",
+            "status": "not_applicable"
+        },
+        {
+            "ruleId": "content.size",
+            "status": "passed"
+        },
+        {
+            "ruleId": "meta.tags",
+            "status": "failed"
+        },
+        {
+            "ruleId": "structure.headings",
+            "status": "passed"
+        },
+        {
+            "ruleId": "content.ratio",
+            "status": "passed"
+        },
+        {
+            "ruleId": "images.alt",
+            "status": "passed"
+        },
+        {
+            "ruleId": "url.length",
+            "status": "not_applicable"
+        },
+        {
+            "ruleId": "page.load_time",
+            "status": "not_applicable"
+        }
+    ],
+    "findings": [
+        {
+            "ruleId": "meta.tags",
+            "code": "META_TAGS",
+            "severity": "warning",
+            "message": "The page title length should be between 10 and 60 characters. Title should also include your main keyword",
+            "recommendation": "Html meta tags information",
+            "evidence": {
+                "value": {
+                    "meta": [],
+                    "title": "Hi"
+                },
+                "impact": 5
+            }
+        }
+    ]
+}

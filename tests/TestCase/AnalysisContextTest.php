@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\TestCase;
 
-use GuzzleHttp\Psr7\Response;
 use InvalidArgumentException;
 use SeoAnalyzer\AnalysisContext;
-use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
+use SeoAnalyzer\HttpClient\FetcherInterface;
+use SeoAnalyzer\HttpClient\FetchResponse;
 use Tests\TestCase;
 
 final class AnalysisContextTest extends TestCase
@@ -61,8 +61,8 @@ final class AnalysisContextTest extends TestCase
 
     public function testFromUrlCreatesContext(): void
     {
-        $clientMock = $this->createClientMock();
-        $context = AnalysisContext::fromUrl('http://www.example.org', 'en_GB', $clientMock);
+        $fetcherMock = $this->createFetcherMock();
+        $context = AnalysisContext::fromUrl('http://www.example.org', 'en_GB', $fetcherMock);
 
         self::assertSame('url', $context->source);
         self::assertSame('http://www.example.org', $context->requestedUrl);
@@ -77,8 +77,8 @@ final class AnalysisContextTest extends TestCase
 
     public function testFromUrlWithRedirect(): void
     {
-        $clientMock = $this->createRedirectClientMock();
-        $context = AnalysisContext::fromUrl('http://www.example.org', 'en_GB', $clientMock);
+        $fetcherMock = $this->createRedirectFetcherMock();
+        $context = AnalysisContext::fromUrl('http://www.example.org', 'en_GB', $fetcherMock);
 
         self::assertSame('url', $context->source);
         self::assertSame('http://www.example.org', $context->requestedUrl);
@@ -121,13 +121,13 @@ final class AnalysisContextTest extends TestCase
 
     public function testFromUrlThrowsOnNetworkFailure(): void
     {
-        $clientMock = self::createStub(ClientInterface::class);
-        $clientMock->method('get')->willThrowException(
+        $fetcherMock = self::createStub(FetcherInterface::class);
+        $fetcherMock->method('fetch')->willThrowException(
             new HttpException('Connection failed', ErrorCode::HTTP_NETWORK_FAILURE)
         );
 
         $this->expectException(HttpException::class);
-        AnalysisContext::fromUrl('http://invalid-url', 'en_GB', $clientMock);
+        AnalysisContext::fromUrl('http://invalid-url', 'en_GB', $fetcherMock);
     }
 
     public function testHasTransportMetadata(): void
@@ -135,8 +135,8 @@ final class AnalysisContextTest extends TestCase
         $htmlContext = AnalysisContext::fromHtml('<html></html>');
         self::assertFalse($htmlContext->hasTransportMetadata());
 
-        $clientMock = $this->createClientMock();
-        $urlContext = AnalysisContext::fromUrl('http://www.example.org', 'en_GB', $clientMock);
+        $fetcherMock = $this->createFetcherMock();
+        $urlContext = AnalysisContext::fromUrl('http://www.example.org', 'en_GB', $fetcherMock);
         self::assertTrue($urlContext->hasTransportMetadata());
     }
 
@@ -152,8 +152,8 @@ final class AnalysisContextTest extends TestCase
 
     public function testGettersReturnValuesForUrlMode(): void
     {
-        $clientMock = $this->createClientMock();
-        $context = AnalysisContext::fromUrl('http://www.example.org', 'en_GB', $clientMock);
+        $fetcherMock = $this->createFetcherMock();
+        $context = AnalysisContext::fromUrl('http://www.example.org', 'en_GB', $fetcherMock);
 
         self::assertSame(200, $context->getStatusCode());
         self::assertIsFloat($context->getLoadTime());
@@ -192,22 +192,34 @@ final class AnalysisContextTest extends TestCase
         self::assertSame('<html></html>', $context->content);
     }
 
-    private function createClientMock(): ClientInterface
+    private function createFetcherMock(): FetcherInterface
     {
-        $clientMock = self::createStub(ClientInterface::class);
-        $clientMock->method('get')->willReturn(
-            new Response(200, ['Content-Type' => 'text/html'], '<html lang="en"><title>Test</title></html>')
+        $fetcherMock = self::createStub(FetcherInterface::class);
+        $fetcherMock->method('fetch')->willReturn(
+            new FetchResponse(
+                finalUrl: 'http://www.example.org',
+                statusCode: 200,
+                headers: ['Content-Type' => ['text/html']],
+                body: '<html lang="en"><title>Test</title></html>',
+                loadTime: 0.01,
+            )
         );
-        return $clientMock;
+        return $fetcherMock;
     }
 
-    private function createRedirectClientMock(): ClientInterface
+    private function createRedirectFetcherMock(): FetcherInterface
     {
-        $clientMock = self::createStub(ClientInterface::class);
-        $clientMock->method('get')->willReturn(
-            new Response(200, ['Content-Type' => 'text/html', 'X-Guzzle-Redirect-History' => ['http://www.example.org/final']], '<html lang="en"><title>Final</title></html>')
+        $fetcherMock = self::createStub(FetcherInterface::class);
+        $fetcherMock->method('fetch')->willReturn(
+            new FetchResponse(
+                finalUrl: 'http://www.example.org/final',
+                statusCode: 200,
+                headers: ['Content-Type' => ['text/html']],
+                body: '<html lang="en"><title>Final</title></html>',
+                redirectChain: ['http://www.example.org/final'],
+                loadTime: 0.01,
+            )
         );
-        // Uses fallback to X-Guzzle-Redirect-History header
-        return $clientMock;
+        return $fetcherMock;
     }
 }

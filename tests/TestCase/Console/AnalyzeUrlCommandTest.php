@@ -13,7 +13,7 @@ final class AnalyzeUrlCommandTest extends TestCase
 {
     public function testJsonOutput(): void
     {
-        $command = new AnalyzeUrlCommand($this->getClientMock());
+        $command = new AnalyzeUrlCommand($this->getFetcherMock());
         $tester = new CommandTester($command);
         $tester->execute(['url' => 'http://www.example.org', '--format' => 'json']);
 
@@ -32,18 +32,18 @@ final class AnalyzeUrlCommandTest extends TestCase
 
     public function testTableOutput(): void
     {
-        $command = new AnalyzeUrlCommand($this->getClientMock());
+        $command = new AnalyzeUrlCommand($this->getFetcherMock());
         $tester = new CommandTester($command);
         $tester->execute(['url' => 'http://www.example.org']);
 
         $tester->assertCommandIsSuccessful();
         self::assertStringContainsString('Rule', $tester->getDisplay());
-        self::assertStringContainsString('PageRedirect', $tester->getDisplay());
+        self::assertStringContainsString('http.redirect', $tester->getDisplay());
     }
 
     public function testFailOnImpactOption(): void
     {
-        $command = new AnalyzeUrlCommand($this->getClientMock());
+        $command = new AnalyzeUrlCommand($this->getFetcherMock());
         $tester = new CommandTester($command);
         $tester->execute(['url' => 'http://www.example.org', '--fail-on-impact' => 'warning']);
 
@@ -52,7 +52,7 @@ final class AnalyzeUrlCommandTest extends TestCase
 
     public function testInvalidFailOnImpactOption(): void
     {
-        $command = new AnalyzeUrlCommand($this->getClientMock());
+        $command = new AnalyzeUrlCommand($this->getFetcherMock());
         $tester = new CommandTester($command);
 
         $this->expectException(\InvalidArgumentException::class);
@@ -61,7 +61,7 @@ final class AnalyzeUrlCommandTest extends TestCase
 
     public function testResourcesOptionAddsRobotAndSitemapRules(): void
     {
-        $command = new AnalyzeUrlCommand($this->getClientMock());
+        $command = new AnalyzeUrlCommand($this->getFetcherMock());
         $tester = new CommandTester($command);
         $tester->execute(['url' => 'http://www.example.org', '--format' => 'json', '--resources' => true]);
 
@@ -71,7 +71,7 @@ final class AnalyzeUrlCommandTest extends TestCase
         $rules = $decoded['rules'] ?? [];
         self::assertIsArray($rules);
         $ruleIds = array_column($rules, 'ruleId');
-        self::assertContains('FileRobots', $ruleIds);
-        self::assertContains('FileSitemap', $ruleIds);
+        self::assertContains('resources.robots', $ruleIds);
+        self::assertContains('resources.sitemap', $ruleIds);
     }
 }

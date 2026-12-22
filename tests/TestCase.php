@@ -6,11 +6,9 @@ namespace Tests;
 
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase as PhpUnitTestCase;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\StreamInterface;
 use SeoAnalyzer\Cache;
-use SeoAnalyzer\HttpClient\ClientInterface;
-use SeoAnalyzer\HttpClient\RedirectHistoryAwareInterface;
+use SeoAnalyzer\HttpClient\FetcherInterface;
+use SeoAnalyzer\HttpClient\FetchResponse;
 
 abstract class TestCase extends PhpUnitTestCase
 {
@@ -24,25 +22,27 @@ abstract class TestCase extends PhpUnitTestCase
      * @param string|null $response Response body content to be returned
      * @param string[] $redirects Redirect history to be returned
      */
-    public function getClientMock(?string $response = null, array $redirects = ['https://redirect.example.org']): ClientInterface&Stub
+    public function getFetcherMock(?string $response = null, array $redirects = ['https://redirect.example.org']): FetcherInterface&Stub
     {
         if ($response === null || $response === '') {
             $response = (string) file_get_contents(__DIR__ . '/data/test.html');
         }
-        $stream = self::getStubBuilder(StreamInterface::class)->disableOriginalConstructor()->getStub();
-        $stream->method('getContents')->willReturn($response);
-        $responseStub = self::getStubBuilder(ResponseInterface::class)->getStub();
-        $responseStub->method('getBody')->willReturn($stream);
-        $responseStub->method('getStatusCode')->willReturn(200);
-        $clientStub = self::createStubForIntersectionOfInterfaces([
-            ClientInterface::class,
-            RedirectHistoryAwareInterface::class,
-        ]);
-        $clientStub->method('get')->willReturn($responseStub);
-        $clientStub->method('getRedirectHistory')->willReturn($redirects);
-        if (!$clientStub instanceof ClientInterface) {
-            throw new \LogicException('Expected the client stub to implement ClientInterface.');
-        }
-        return $clientStub;
+        $fetcherStub = self::createStub(FetcherInterface::class);
+        $fetcherStub->method('fetch')->willReturnCallback(
+            static function (string $url) use ($response, $redirects): FetchResponse {
+                $redirectChain = $redirects;
+
+                return new FetchResponse(
+                    finalUrl: $redirectChain === [] ? $url : (string) end($redirectChain),
+                    statusCode: 200,
+                    headers: ['Content-Type' => ['text/html']],
+                    body: $response,
+                    redirectChain: $redirectChain,
+                    loadTime: 0.01,
+                );
+            }
+        );
+
+        return $fetcherStub;
     }
 }

@@ -146,7 +146,7 @@ final class ReportTest extends TestCase
 
         $report = Report::fromContext($context, $ruleResults, $findings, 100);
 
-        self::assertSame('0.1.0', $report->specificationVersion);
+        self::assertSame($this->specificationVersion(), $report->specificationVersion);
         self::assertSame('http://example.com', $report->target['requestedUrl']);
         self::assertSame('https://example.com', $report->target['finalUrl']);
         self::assertSame('url', $report->target['source']);
@@ -183,7 +183,7 @@ final class ReportTest extends TestCase
 
         $report = Report::fromContext($context, $ruleResults, $findings, 50);
 
-        self::assertSame('0.1.0', $report->specificationVersion);
+        self::assertSame($this->specificationVersion(), $report->specificationVersion);
         self::assertNull($report->target['requestedUrl']);
         self::assertNull($report->target['finalUrl']);
         self::assertSame('html', $report->target['source']);
@@ -233,8 +233,13 @@ final class ReportTest extends TestCase
         self::assertIsArray($decoded);
         $target = $decoded['target'] ?? null;
         self::assertIsArray($target);
-        self::assertSame('0.1.0', $decoded['specificationVersion'] ?? null);
+        self::assertSame($this->specificationVersion(), $decoded['specificationVersion'] ?? null);
         self::assertSame('html', $target['source'] ?? null);
+    }
+
+    private function specificationVersion(): string
+    {
+        return trim((string) file_get_contents(__DIR__ . '/../../specification/VERSION'));
     }
 
     public function testRuleStatusValues(): void

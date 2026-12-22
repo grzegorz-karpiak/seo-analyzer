@@ -12,7 +12,7 @@ final class AnalyzeFileCommandTest extends TestCase
 {
     public function testJsonOutput(): void
     {
-        $command = new AnalyzeFileCommand($this->getClientMock());
+        $command = new AnalyzeFileCommand($this->getFetcherMock());
         $tester = new CommandTester($command);
         $tester->execute([
             'file' => __DIR__ . '/../../data/test.html',
@@ -34,7 +34,7 @@ final class AnalyzeFileCommandTest extends TestCase
 
     public function testFailOnMissingFile(): void
     {
-        $command = new AnalyzeFileCommand($this->getClientMock());
+        $command = new AnalyzeFileCommand($this->getFetcherMock());
         $tester = new CommandTester($command);
         $tester->execute(['file' => __DIR__ . '/../../data/not-existing.html']);
 

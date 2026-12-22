@@ -8,9 +8,9 @@ use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
 
 /**
- * Extension point for fetching a URL: the default implementation wraps
- * ClientInterface, and consumers can plug in authenticated, proxied or cached
- * transports.
+ * Extension point for fetching a URL: the default implementation is the
+ * built-in HTTP client, and consumers can plug in authenticated, proxied or
+ * cached transports.
  */
 interface FetcherInterface
 {

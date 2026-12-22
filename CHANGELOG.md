@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Recipes in `examples/custom_fetcher.php` and
   `examples/analyze_with_options.php`, adversarial fetcher tests and
   `scripts/check-archive.sh` for package archive inspection.
+- Rule catalog v1 in `specification/rules.json` and `rules.md`: every built-in
+  rule with its metric key, legacy name, category, possible severities and
+  statuses, and limitations.
+- Conformance fixtures and tests for the report contract
+  (`tests/TestCase/ConformanceTest.php`, `tests/TestCase/RuleCatalogTest.php`).
 
 ### Changed
 
@@ -34,11 +39,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the legacy results array.
 - An empty HTTP header map in a URL report serializes as a JSON object
   (`{}`), not an array.
+- Rule IDs in reports use the stable dot convention (`meta.tags`,
+  `keyword.density.focus`) instead of class-derived names; the legacy names
+  remain only in the migration guide (D-017).
+- The specification is versioned `1.0.0` (`specification/VERSION`).
 
 ### Fixed
 
 - A missing robots.txt is no longer reported as a passed check: the legacy
   `'no' = pass` heuristic was removed from `Analyzer`.
+
+### Removed
+
+- `ClientInterface`, `ClientFetcher`, `FetcherClientAdapter` and
+  `RedirectHistoryAwareInterface`: `FetcherInterface` is the only transport
+  extension point (D-016). `Analyzer::$client` and `Page::$client` are renamed
+  to `$fetcher`.
 
 ## [2.0.0-alpha.1] - 2026-12-22
 

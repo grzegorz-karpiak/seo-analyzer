@@ -59,7 +59,7 @@ final class MetricsTest extends TestCase
         $analyzer = new Analyzer();
         $report = $analyzer->analyzeHtml('<html lang="en"><body><p>Some content</p></body></html>');
 
-        foreach (['PageSSL', 'PageRedirect', 'PageUrlLength', 'PageLoadTime'] as $metricName) {
+        foreach (['http.ssl', 'http.redirect', 'url.length', 'page.load_time'] as $metricName) {
             $rule = null;
             foreach ($report->rules as $r) {
                 if ($r->ruleId === $metricName) {

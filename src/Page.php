@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace SeoAnalyzer;
 
 use InvalidArgumentException;
-use Psr\Http\Message\ResponseInterface;
 use SeoAnalyzer\HttpClient\Client;
-use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
-use SeoAnalyzer\HttpClient\RedirectHistoryAwareInterface;
+use SeoAnalyzer\HttpClient\FetcherInterface;
 use SeoAnalyzer\Metric\AbstractMetric;
 use SeoAnalyzer\Metric\KeywordBasedMetricInterface;
 use SeoAnalyzer\Metric\RuleRegistry;
@@ -67,7 +65,7 @@ class Page
      */
     public array $factors = [];
 
-    public ClientInterface $client;
+    public FetcherInterface $fetcher;
 
     public ParserInterface $parser;
 
@@ -80,18 +78,18 @@ class Page
      *
      * @param string|null $url
      * @param string|array<string, mixed>|null $config Due to backwards compatibility: locale if string, config if array
-     * @param ClientInterface|null $client
+     * @param FetcherInterface|null $fetcher
      * @param ParserInterface|null $parser
      * @param RuleRegistry|null $ruleRegistry
      */
     public function __construct(
         ?string $url = null,
         string|array|null $config = [],
-        ?ClientInterface $client = null,
+        ?FetcherInterface $fetcher = null,
         ?ParserInterface $parser = null,
         ?RuleRegistry $ruleRegistry = null,
     ) {
-        $this->client = $client ?? new Client();
+        $this->fetcher = $fetcher ?? new Client();
         $this->parser = $parser ?? new Parser();
         $this->ruleRegistry = $ruleRegistry ?? new RuleRegistry();
         if (is_string($config)) { // Due to backwards compatibility
@@ -225,21 +223,12 @@ class Page
         $url = $this->url;
         $cache = new Cache();
         $factors = $cache->remember('page_content_' . sha1($url), function () use ($url): array {
-            $startTime = microtime(true);
-            $response = $this->client->get($url);
-            $loadTime = microtime(true) - $startTime;
-            $redirects = $this->getRedirectHistory($response);
+            $fetched = $this->fetcher->fetch($url);
+            $redirects = $fetched->redirectChain;
             $redirect = $redirects !== [] ? end($redirects) : null;
-            $body = $response->getBody();
-            try {
-                $content = $body->getContents();
-            } finally {
-                // Release the connection even when the size limit aborts the read.
-                $body->close();
-            }
             return [
-                'content' => $content,
-                'time' => round($loadTime, 4),
+                'content' => $fetched->body,
+                'time' => $fetched->loadTime,
                 'redirect' => is_string($redirect) ? $redirect : null
             ];
         }, $ttl);
@@ -257,22 +246,6 @@ class Page
     }
 
     /**
-     * Returns the redirect history of a response.
-     *
-     * Falls back to the redirect header for clients not implementing RedirectHistoryAwareInterface.
-     *
-     * @param ResponseInterface $response
-     * @return string[]
-     */
-    private function getRedirectHistory(ResponseInterface $response): array
-    {
-        if ($this->client instanceof RedirectHistoryAwareInterface) {
-            return $this->client->getRedirectHistory($response);
-        }
-        return $response->getHeader('X-Guzzle-Redirect-History');
-    }
-
-    /**
      * Returns https response code.
      *
      * @param int $ttl Cache ttl in seconds.
@@ -287,7 +260,7 @@ class Page
         $cache = new Cache();
         $responseCode = $cache->remember('https_response_code_' . sha1($httpsUrl), function () use ($httpsUrl): int|false {
             try {
-                return $this->client->get($httpsUrl)->getStatusCode();
+                return $this->fetcher->fetch($httpsUrl)->statusCode;
             } catch (HttpException) {
                 return false;
             }

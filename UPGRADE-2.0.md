@@ -65,8 +65,8 @@ live in `SeoAnalyzer\HttpClient\FetchPolicy`.
   missing media types raise `http.unsupported_content_type`. `robots.txt` and
   `sitemap.xml` are fetched with a relaxed `text/plain`, `application/xml`,
   `text/xml` profile.
-- `ClientInterface::get()` accepts a `fetch_policy` option that replaces the
-  client's policy for that request.
+- `Client::get()` accepts a `fetch_policy` option that replaces the
+  client's policy for that request; `FetcherInterface::fetch()` forwards it.
 
 ### Proxies
 
@@ -88,8 +88,74 @@ still returned to the caller.
 
     new Client(?HandlerStack $handlerStack, ?HostResolverInterface $hostResolver, ?FetchPolicy $fetchPolicy)
 
-Custom clients implementing `ClientInterface` keep working; `get()` now also
-accepts `fetch_policy` in its options.
+`Client::get()` accepts a `fetch_policy` option that replaces the client policy
+for that request. Custom transports implement `FetcherInterface` (see below).
+
+## Report instead of an array
+
+`Analyzer::analyze()`, `analyzeUrl()`, `analyzeHtml()` and `analyzeFile()` return
+a `SeoAnalyzer\Report` object, not the legacy results array (D-011). There is no
+legacy adapter in 2.x.
+
+| Legacy array key | New place |
+|---|---|
+| `name` | `RuleResult::$ruleId` (see the rule ID map below) |
+| `analysis` | `Finding::$message` |
+| `description` | `Finding::$recommendation` |
+| `value` | `Finding::$evidence['value']` |
+| `negative_impact` | `Finding::$evidence['impact']` and `Finding::$severity` |
+
+Use `$report->toArray()` or `$report->toJson()` for the machine-readable form.
+`Report::$summary` counts rules per status, `Report::$rules` holds one
+`RuleResult` per executed rule and `Report::$findings` the issues from failed
+rules.
+
+## Rule IDs
+
+Rule IDs changed from the class-derived metric names to stable dot-separated
+IDs (D-017). The catalog is `specification/rules.json`.
+
+| Legacy metric | Rule ID |
+|---|---|
+| `PageSSL` | `http.ssl` |
+| `PageRedirect` | `http.redirect` |
+| `PageUrlLength` | `url.length` |
+| `PageLoadTime` | `page.load_time` |
+| `PageMeta` | `meta.tags` |
+| `PageHeaders` | `structure.headings` |
+| `PageContentSize` | `content.size` |
+| `PageContentRatio` | `content.ratio` |
+| `PageAlts` | `images.alt` |
+| `PageKeywordDensity` | `keyword.density` |
+| `KeywordDensityKeyword` | `keyword.density.focus` |
+| `PageHeadersKeywordDensity` | `keyword.headings.density` |
+| `KeywordURL` | `keyword.url` |
+| `KeywordUrlPath` | `keyword.url_path` |
+| `KeywordTitle` | `keyword.title` |
+| `KeywordDescription` | `keyword.description` |
+| `PageKeywordHeaders` | `keyword.headings` |
+| `FileRobots` | `resources.robots` |
+| `FileSitemap` | `resources.sitemap` |
+
+`Finding::$code` stays an uppercase issue code within the rule
+(`META_TAGS`, `HTTP_REDIRECT`).
+
+## Fetcher instead of client
+
+`ClientInterface`, `ClientFetcher`, `FetcherClientAdapter` and
+`RedirectHistoryAwareInterface` are removed (D-016). `FetcherInterface` with its
+`FetchResponse` value object is the only transport extension point:
+
+- `Analyzer`, `AnalysisContext::fromUrl()` and the CLI commands accept a
+  `FetcherInterface`.
+- `SeoAnalyzer\HttpClient\Client` implements `FetcherInterface` and remains the
+  default; the low-level `get()` still returns a PSR-7 response.
+- `Analyzer::$client` and `Page::$client` are renamed to `$fetcher`, and the
+  `analyze`/`analyze-file` command constructor parameter `$client` becomes
+  `$fetcher`.
+- A consumer with a custom transport implements
+  `fetch(string $url, array $options = []): FetchResponse` - see
+  `examples/custom_fetcher.php`.
 
 ## Error codes
 
@@ -131,5 +197,6 @@ or be localized. The full list is in [README.md](README.md#error-codes).
 ## What did not change
 
 - The Composer package name stays `grgk/seo-analyzer`.
-- Metric names and CLI options.
-- The `Analyzer::analyzeUrl()`, `analyzeHtml()` and `analyzeFile()` entry points.
+- The CLI commands and options.
+- The `Analyzer::analyzeUrl()`, `analyzeHtml()` and `analyzeFile()` method names
+  and arguments (their return type is now `Report`).

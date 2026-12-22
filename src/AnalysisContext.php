@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace SeoAnalyzer;
 
 use InvalidArgumentException;
-use SeoAnalyzer\HttpClient\ClientFetcher;
-use SeoAnalyzer\HttpClient\ClientInterface;
+use SeoAnalyzer\HttpClient\Client;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
+use SeoAnalyzer\HttpClient\FetcherInterface;
 use SeoAnalyzer\Parser\Parser;
 use SeoAnalyzer\Parser\ParserInterface;
 
@@ -53,7 +53,7 @@ final class AnalysisContext
      *
      * @param string $url
      * @param string|null $locale
-     * @param ClientInterface|null $client
+     * @param FetcherInterface|null $fetcher
      * @param ParserInterface|null $parser
      * @return self
      * @throws HttpException
@@ -62,17 +62,17 @@ final class AnalysisContext
     public static function fromUrl(
         string $url,
         ?string $locale = null,
-        ?ClientInterface $client = null,
+        ?FetcherInterface $fetcher = null,
         ?ParserInterface $parser = null
     ): self {
-        $client = $client ?? new \SeoAnalyzer\HttpClient\Client();
+        $fetcher = $fetcher ?? new Client();
         $parser = $parser ?? new Parser();
 
         // Normalize and validate URL
         $url = self::normalizeUrl($url);
         self::parseAllowedUrl($url);
 
-        $fetched = (new ClientFetcher($client))->fetch($url);
+        $fetched = $fetcher->fetch($url);
 
         return new self(
             requestedUrl: $url,
