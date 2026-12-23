@@ -1,0 +1,93 @@
+{
+    "specificationVersion": "0.0.0",
+    "target": {
+        "requestedUrl": null,
+        "finalUrl": null,
+        "source": "html"
+    },
+    "response": null,
+    "summary": {
+        "rulesTotal": 9,
+        "passed": 3,
+        "failed": 2,
+        "skipped": 0,
+        "notApplicable": 4,
+        "errors": 0
+    },
+    "rules": [
+        {
+            "ruleId": "http.ssl",
+            "status": "not_applicable"
+        },
+        {
+            "ruleId": "http.redirect",
+            "status": "not_applicable"
+        },
+        {
+            "ruleId": "content.size",
+            "status": "passed"
+        },
+        {
+            "ruleId": "meta.tags",
+            "status": "failed"
+        },
+        {
+            "ruleId": "structure.headings",
+            "status": "failed"
+        },
+        {
+            "ruleId": "content.ratio",
+            "status": "passed"
+        },
+        {
+            "ruleId": "images.alt",
+            "status": "passed"
+        },
+        {
+            "ruleId": "url.length",
+            "status": "not_applicable"
+        },
+        {
+            "ruleId": "page.load_time",
+            "status": "not_applicable"
+        }
+    ],
+    "findings": [
+        {
+            "ruleId": "meta.tags",
+            "code": "META_TAGS",
+            "severity": "warning",
+            "message": "Missing page meta description tag. We strongly recommend to add it. It should be between 30 and 120 characters and should include your main keyword",
+            "recommendation": "Html meta tags information",
+            "evidence": {
+                "value": {
+                    "meta": [],
+                    "title": "A complete and reasonable page title"
+                },
+                "impact": 5
+            }
+        },
+        {
+            "ruleId": "structure.headings",
+            "code": "STRUCTURE_HEADINGS",
+            "severity": "warning",
+            "message": "There are multiple H1 headers on the site. You should use only one main header on the site",
+            "recommendation": "Html headers metric",
+            "evidence": {
+                "value": {
+                    "h1": [
+                        "First main heading",
+                        "Second main heading"
+                    ],
+                    "h2": [
+                        "Section heading"
+                    ],
+                    "h3": [
+                        "Deep heading"
+                    ]
+                },
+                "impact": 3
+            }
+        }
+    ]
+}

@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace SeoAnalyzer;
 
 use InvalidArgumentException;
-use Psr\Http\Message\ResponseInterface;
 use SeoAnalyzer\HttpClient\Client;
-use SeoAnalyzer\HttpClient\ClientInterface;
+use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
-use SeoAnalyzer\HttpClient\RedirectHistoryAwareInterface;
+use SeoAnalyzer\HttpClient\Exception\InputException;
+use SeoAnalyzer\HttpClient\FetcherInterface;
+use SeoAnalyzer\Metric\AbstractMetric;
 use SeoAnalyzer\Metric\KeywordBasedMetricInterface;
-use SeoAnalyzer\Metric\MetricFactory;
+use SeoAnalyzer\Metric\RuleRegistry;
 use SeoAnalyzer\Parser\Parser;
 use SeoAnalyzer\Parser\ParserInterface;
 
@@ -23,6 +24,11 @@ class Page
     public const IMPACT = 'impact';
     public const TEXT = 'text';
     public const HEADERS = 'headers';
+
+    /**
+     * Factors that only exist when the page was fetched over HTTP.
+     */
+    private const TRANSPORT_FACTORS = [Factor::SSL, Factor::REDIRECT, Factor::URL_LENGTH, Factor::LOAD_TIME];
 
     /**
      * @var string|null URL of web page
@@ -59,9 +65,11 @@ class Page
      */
     public array $factors = [];
 
-    public ClientInterface $client;
+    public FetcherInterface $fetcher;
 
     public ParserInterface $parser;
+
+    public RuleRegistry $ruleRegistry;
 
     private bool $parsed = false;
 
@@ -70,17 +78,20 @@ class Page
      *
      * @param string|null $url
      * @param string|array<string, mixed>|null $config Due to backwards compatibility: locale if string, config if array
-     * @param ClientInterface|null $client
+     * @param FetcherInterface|null $fetcher
      * @param ParserInterface|null $parser
+     * @param RuleRegistry|null $ruleRegistry
      */
     public function __construct(
         ?string $url = null,
         string|array|null $config = [],
-        ?ClientInterface $client = null,
+        ?FetcherInterface $fetcher = null,
         ?ParserInterface $parser = null,
+        ?RuleRegistry $ruleRegistry = null,
     ) {
-        $this->client = $client ?? new Client();
+        $this->fetcher = $fetcher ?? new Client();
         $this->parser = $parser ?? new Parser();
+        $this->ruleRegistry = $ruleRegistry ?? new RuleRegistry();
         if (is_string($config)) { // Due to backwards compatibility
             $config = [self::LOCALE => $config];
         }
@@ -99,25 +110,69 @@ class Page
      */
     protected function setUpUrl(string $url): string
     {
-        $parsedUrl = parse_url($url);
-        if ($parsedUrl === false || !isset($parsedUrl['scheme'])) {
-            $url = 'http://' . $url;
-            $parsedUrl = parse_url($url);
-        }
-        if ($parsedUrl === false || !isset($parsedUrl['host'])) {
-            throw new InvalidArgumentException(sprintf('Invalid URL: "%s".', $url));
-        }
+        $url = $this->normalizeUrl($url);
+        $parsedUrl = $this->parseAllowedUrl($url);
         $this->setFactor(Factor::URL_PARSED, $parsedUrl);
 
-        $scheme = $parsedUrl['scheme'] ?? 'http';
-        if (strcasecmp($scheme, 'https') === 0) {
+        if (strcasecmp($parsedUrl['scheme'], 'https') === 0) {
             $this->setFactor(Factor::SSL, true);
         }
         $this->setFactor(
             Factor::URL_LENGTH,
-            mb_strlen(($parsedUrl['host'] ?? '') . ($parsedUrl['path'] ?? ''))
+            mb_strlen($parsedUrl['host'] . ($parsedUrl['path'] ?? ''))
         );
         return $url;
+    }
+
+    /**
+     * Adds the default http scheme to a URL given without one.
+     *
+     * @param string $url
+     * @return string URL with a scheme
+     */
+    private function normalizeUrl(string $url): string
+    {
+        $parsedUrl = parse_url($url);
+        if ($parsedUrl !== false && isset($parsedUrl['scheme'])) {
+            return $url;
+        }
+        // Keep a malformed absolute URL untouched so validation reports it
+        // instead of turning "http://" into "http://http://".
+        if (preg_match('/^[a-z][a-z0-9+.-]*:\/\//i', $url) === 1) {
+            return $url;
+        }
+        return 'http://' . $url;
+    }
+
+    /**
+     * Parses a URL, allowing only http/https schemes and rejecting credentials.
+     *
+     * @param string $url
+     * @return array{scheme: string, host: string, port?: int, path?: string, query?: string, fragment?: string}
+     * @throws InputException
+     */
+    private function parseAllowedUrl(string $url): array
+    {
+        $parsedUrl = parse_url($url);
+        if ($parsedUrl === false || !isset($parsedUrl['scheme'])) {
+            throw new InputException(sprintf('Invalid URL: "%s".', $url), ErrorCode::INPUT_INVALID_URL);
+        }
+        if (!in_array(strtolower($parsedUrl['scheme']), ['http', 'https'], true)) {
+            throw new InputException(
+                sprintf('URL scheme not allowed: "%s".', $url),
+                ErrorCode::INPUT_SCHEME_NOT_ALLOWED
+            );
+        }
+        if (isset($parsedUrl['user']) || isset($parsedUrl['pass'])) {
+            throw new InputException(
+                'URL credentials are not allowed.',
+                ErrorCode::INPUT_CREDENTIALS_NOT_ALLOWED
+            );
+        }
+        if (!isset($parsedUrl['host']) || $parsedUrl['host'] === '') {
+            throw new InputException(sprintf('Invalid URL: "%s".', $url), ErrorCode::INPUT_INVALID_URL);
+        }
+        return $parsedUrl;
     }
 
     /**
@@ -167,15 +222,13 @@ class Page
         }
         $url = $this->url;
         $cache = new Cache();
-        $factors = $cache->remember('page_content_' . sha1($url), function () use ($url): array {
-            $startTime = microtime(true);
-            $response = $this->client->get($url);
-            $loadTime = microtime(true) - $startTime;
-            $redirects = $this->getRedirectHistory($response);
+        $factors = $cache->remember(Cache::pageContentKey($url), function () use ($url): array {
+            $fetched = $this->fetcher->fetch($url);
+            $redirects = $fetched->redirectChain;
             $redirect = $redirects !== [] ? end($redirects) : null;
             return [
-                'content' => $response->getBody()->getContents(),
-                'time' => round($loadTime, 4),
+                'content' => $fetched->body,
+                'time' => $fetched->loadTime,
                 'redirect' => is_string($redirect) ? $redirect : null
             ];
         }, $ttl);
@@ -193,22 +246,6 @@ class Page
     }
 
     /**
-     * Returns the redirect history of a response.
-     *
-     * Falls back to the redirect header for clients not implementing RedirectHistoryAwareInterface.
-     *
-     * @param ResponseInterface $response
-     * @return string[]
-     */
-    private function getRedirectHistory(ResponseInterface $response): array
-    {
-        if ($this->client instanceof RedirectHistoryAwareInterface) {
-            return $this->client->getRedirectHistory($response);
-        }
-        return $response->getHeader('X-Guzzle-Redirect-History');
-    }
-
-    /**
      * Returns https response code.
      *
      * @param int $ttl Cache ttl in seconds.
@@ -223,7 +260,7 @@ class Page
         $cache = new Cache();
         $responseCode = $cache->remember('https_response_code_' . sha1($httpsUrl), function () use ($httpsUrl): int|false {
             try {
-                return $this->client->get($httpsUrl)->getStatusCode();
+                return $this->fetcher->fetch($httpsUrl)->statusCode;
             } catch (HttpException) {
                 return false;
             }
@@ -236,10 +273,15 @@ class Page
      */
     public function parse(): void
     {
-        if ($this->content === null || $this->content === '') {
+        if ($this->content === null) {
             $this->getContent();
         }
-        $this->parser->setContent((string) $this->content);
+        $content = $this->content ?? '';
+        if ($content !== '') {
+            // DOMDocument rejects an empty source; an empty document has no
+            // factors to extract anyway.
+            $this->parser->setContent($content);
+        }
         $this->setFactors([
             Factor::META_META => $this->parser->getMeta(),
             Factor::HEADERS => $this->parser->getHeaders(),
@@ -377,7 +419,11 @@ class Page
             if (!is_string($factor) || !is_string($metric)) {
                 continue;
             }
-            $metricObject = MetricFactory::get('page.' . $metric, $this->getFactor($factor));
+            $value = $this->getFactor($factor);
+            if ($this->url === null && in_array($factor, self::TRANSPORT_FACTORS, true)) {
+                $value = AbstractMetric::NOT_APPLICABLE;
+            }
+            $metricObject = $this->ruleRegistry->create('page.' . $metric, $value);
             if (!$metricObject instanceof KeywordBasedMetricInterface || ($this->keyword !== null && $this->keyword !== '')) {
                 $key = 'page_' . str_replace('.', '_', $metric);
                 if (isset($metrics[$key])) {

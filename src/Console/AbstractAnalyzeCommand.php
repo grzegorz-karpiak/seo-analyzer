@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SeoAnalyzer\Console;
 
 use InvalidArgumentException;
+use SeoAnalyzer\Report;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputInterface;
@@ -28,7 +29,7 @@ abstract class AbstractAnalyzeCommand extends Command
                 'fail-on-impact',
                 null,
                 InputOption::VALUE_REQUIRED,
-                'Return a non-zero exit code when any metric impact is at least this value (0-10)'
+                'Return a non-zero exit code when any finding severity is at least this level (error/warning/info)'
             );
     }
 
@@ -37,22 +38,29 @@ abstract class AbstractAnalyzeCommand extends Command
      *
      * @param InputInterface $input
      * @param OutputInterface $output
-     * @param array<string, array{analysis: string, name: string, description: string, value: mixed, negative_impact: int}> $results
+     * @param Report $report
      */
-    protected function printResults(InputInterface $input, OutputInterface $output, array $results): void
+    protected function printResults(InputInterface $input, OutputInterface $output, Report $report): void
     {
         if ($this->getStringOption($input, 'format') === self::FORMAT_JSON) {
-            $json = json_encode(
-                $results,
-                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
-            );
-            $output->writeln($json !== false ? $json : '{}');
+            $output->writeln($report->toJson(JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             return;
         }
         $table = new Table($output);
-        $table->setHeaders(['Metric', 'Impact', 'Analysis']);
-        foreach ($results as $result) {
-            $table->addRow([$result['name'], $result['negative_impact'], $result['analysis']]);
+        $table->setHeaders(['Rule', 'Status', 'Severity', 'Message']);
+        foreach ($report->findings as $finding) {
+            $table->addRow([
+                $finding->ruleId,
+                'failed',
+                $finding->severity->value,
+                $finding->message
+            ]);
+        }
+        // Also show passed rules in table for completeness
+        foreach ($report->rules as $rule) {
+            if ($rule->status->value === 'passed') {
+                $table->addRow([$rule->ruleId, 'passed', '', '']);
+            }
         }
         $table->render();
     }
@@ -61,20 +69,26 @@ abstract class AbstractAnalyzeCommand extends Command
      * Returns the exit code based on the --fail-on-impact option.
      *
      * @param InputInterface $input
-     * @param array<string, array{analysis: string, name: string, description: string, value: mixed, negative_impact: int}> $results
+     * @param Report $report
      * @return int
      */
-    protected function determineExitCode(InputInterface $input, array $results): int
+    protected function determineExitCode(InputInterface $input, Report $report): int
     {
         $threshold = $this->getStringOption($input, 'fail-on-impact');
         if ($threshold === null) {
             return Command::SUCCESS;
         }
-        if (!is_numeric($threshold) || (int) $threshold < 0 || (int) $threshold > 10) {
-            throw new InvalidArgumentException('The --fail-on-impact option must be a number between 0 and 10.');
+
+        $severityOrder = ['info' => 1, 'warning' => 2, 'error' => 3];
+        $thresholdLevel = $severityOrder[strtolower($threshold)] ?? 0;
+
+        if ($thresholdLevel === 0) {
+            throw new InvalidArgumentException('The --fail-on-impact option must be one of: info, warning, error.');
         }
-        foreach ($results as $result) {
-            if ($result['negative_impact'] >= (int) $threshold) {
+
+        foreach ($report->findings as $finding) {
+            $findingLevel = $severityOrder[$finding->severity->value] ?? 0;
+            if ($findingLevel >= $thresholdLevel) {
                 return Command::FAILURE;
             }
         }

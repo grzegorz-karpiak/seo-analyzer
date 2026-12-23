@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seo-analyzer.dev/specification/report.schema.json",
+  "title": "SEO Analyzer Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specificationVersion", "target", "summary", "rules", "findings"],
+  "properties": {
+    "specificationVersion": {
+      "type": "string",
+      "description": "Version of the cross-language specification this report conforms to",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "requestedUrl": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "description": "The URL originally requested (URL mode only)"
+        },
+        "finalUrl": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "description": "The final URL after redirects (URL mode only)"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["url", "html"],
+          "description": "Input source type"
+        }
+      }
+    },
+    "response": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "description": "HTTP response metadata (URL mode only, null for HTML mode)",
+      "properties": {
+        "statusCode": {
+          "type": ["integer", "null"],
+          "minimum": 100,
+          "maximum": 599,
+          "description": "HTTP response status code"
+        },
+        "headers": {
+          "type": ["object", "null"],
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "description": "HTTP response headers"
+        },
+        "redirectChain": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "description": "Chain of redirect URLs"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rulesTotal", "passed", "failed", "skipped", "notApplicable", "errors"],
+      "properties": {
+        "rulesTotal": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Total number of rules executed"
+        },
+        "passed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of rules that passed"
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of rules that failed (produced findings)"
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of rules skipped by configuration"
+        },
+        "notApplicable": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of rules not applicable due to missing context"
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of rules that errored during execution"
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "description": "Execution results for each rule",
+      "items": {
+        "$ref": "finding.schema.json#/$defs/RuleResult"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "description": "All findings produced by failed rules",
+      "items": {
+        "$ref": "finding.schema.json#/$defs/Finding"
+      }
+    },
+    "durationMs": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Total analysis duration in milliseconds"
+    }
+  }
+}

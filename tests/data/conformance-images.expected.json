@@ -1,0 +1,86 @@
+{
+    "specificationVersion": "0.0.0",
+    "target": {
+        "requestedUrl": null,
+        "finalUrl": null,
+        "source": "html"
+    },
+    "response": null,
+    "summary": {
+        "rulesTotal": 9,
+        "passed": 3,
+        "failed": 2,
+        "skipped": 0,
+        "notApplicable": 4,
+        "errors": 0
+    },
+    "rules": [
+        {
+            "ruleId": "http.ssl",
+            "status": "not_applicable"
+        },
+        {
+            "ruleId": "http.redirect",
+            "status": "not_applicable"
+        },
+        {
+            "ruleId": "content.size",
+            "status": "passed"
+        },
+        {
+            "ruleId": "meta.tags",
+            "status": "failed"
+        },
+        {
+            "ruleId": "structure.headings",
+            "status": "passed"
+        },
+        {
+            "ruleId": "content.ratio",
+            "status": "passed"
+        },
+        {
+            "ruleId": "images.alt",
+            "status": "failed"
+        },
+        {
+            "ruleId": "url.length",
+            "status": "not_applicable"
+        },
+        {
+            "ruleId": "page.load_time",
+            "status": "not_applicable"
+        }
+    ],
+    "findings": [
+        {
+            "ruleId": "meta.tags",
+            "code": "META_TAGS",
+            "severity": "warning",
+            "message": "Missing page meta description tag. We strongly recommend to add it. It should be between 30 and 120 characters and should include your main keyword",
+            "recommendation": "Html meta tags information",
+            "evidence": {
+                "value": {
+                    "meta": [],
+                    "title": "A complete and reasonable page title"
+                },
+                "impact": 5
+            }
+        },
+        {
+            "ruleId": "images.alt",
+            "code": "IMAGES_ALT",
+            "severity": "warning",
+            "message": "You should optimise your site adding missing alt descriptions to images, as this could have strong impact on SEO",
+            "recommendation": "Alternate texts for images",
+            "evidence": {
+                "value": [
+                    "",
+                    "Described image",
+                    ""
+                ],
+                "impact": 3
+            }
+        }
+    ]
+}

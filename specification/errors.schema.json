@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seo-analyzer.dev/specification/errors.schema.json",
+  "title": "SEO Analyzer Error Codes",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["errors"],
+  "properties": {
+    "errors": {
+      "type": "array",
+      "description": "Catalog of stable error codes",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "category", "description"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable machine-readable error code",
+            "pattern": "^[a-z]+\\.[a-z_]+$"
+          },
+          "category": {
+            "type": "string",
+            "enum": ["input", "http", "parser", "rule"],
+            "description": "Error category"
+          },
+          "description": {
+            "type": "string",
+            "description": "Human-readable description of when this error occurs"
+          },
+          "httpStatus": {
+            "type": ["integer", "null"],
+            "minimum": 100,
+            "maximum": 599,
+            "description": "Suggested HTTP status code for API responses (when applicable)"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ErrorCode": {
+      "type": "string",
+      "enum": [
+        "input.invalid_url",
+        "input.scheme_not_allowed",
+        "input.credentials_not_allowed",
+        "http.destination_denied",
+        "http.redirect_policy",
+        "http.timeout",
+        "http.network_failure",
+        "http.response_too_large",
+        "http.unsupported_content_type",
+        "http.response_status",
+        "parser.failure",
+        "rule.failure",
+        "rule.invalid_config"
+      ],
+      "description": "Stable error codes matching ErrorCode enum in PHP implementation"
+    }
+  }
+}

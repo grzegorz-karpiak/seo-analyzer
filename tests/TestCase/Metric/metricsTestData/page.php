@@ -1,6 +1,9 @@
 <?php
 
 declare(strict_types=1);
+
+use SeoAnalyzer\Metric\AbstractMetric;
+
 return  [
     [
         'page.ssl',
@@ -230,6 +233,46 @@ return  [
             'class' => '\SeoAnalyzer\Metric\Page\RedirectMetric',
             'impact' => 2,
             'analysis' => 'You should avoid redirects'
+        ]
+    ],
+    [
+        'page.ssl',
+        AbstractMetric::NOT_APPLICABLE,
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\SSLMetric',
+            'value' => AbstractMetric::NOT_APPLICABLE,
+            'impact' => 0,
+            'analysis' => 'Not applicable in HTML mode'
+        ]
+    ],
+    [
+        'page.redirect',
+        AbstractMetric::NOT_APPLICABLE,
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\RedirectMetric',
+            'value' => AbstractMetric::NOT_APPLICABLE,
+            'impact' => 0,
+            'analysis' => 'Not applicable in HTML mode'
+        ]
+    ],
+    [
+        'page.url.length',
+        AbstractMetric::NOT_APPLICABLE,
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\Url\LengthMetric',
+            'value' => AbstractMetric::NOT_APPLICABLE,
+            'impact' => 0,
+            'analysis' => 'Not applicable in HTML mode'
+        ]
+    ],
+    [
+        'page.loadTime',
+        AbstractMetric::NOT_APPLICABLE,
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\LoadTimeMetric',
+            'value' => AbstractMetric::NOT_APPLICABLE,
+            'impact' => 0,
+            'analysis' => 'Not applicable in HTML mode'
         ]
     ]
 ];

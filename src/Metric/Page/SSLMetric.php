@@ -15,6 +15,9 @@ class SSLMetric extends AbstractMetric
      */
     public function analyze(): string
     {
+        if ($this->value === self::NOT_APPLICABLE) {
+            return $this->notApplicableInHtmlMode();
+        }
         if ($this->value !== true) {
             $this->impact = 3;
             return 'You should use encrypted connection, as this could have strong impact on SEO';

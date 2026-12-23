@@ -15,6 +15,9 @@ class LengthMetric extends AbstractMetric
      */
     public function analyze(): string
     {
+        if ($this->value === self::NOT_APPLICABLE) {
+            return $this->notApplicableInHtmlMode();
+        }
         $length = is_numeric($this->value) ? (int) $this->value : 0;
         if ($length > 40) {
             $this->impact = 4;

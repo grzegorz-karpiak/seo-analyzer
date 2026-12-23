@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SeoAnalyzer\Metric;
 
+use InvalidArgumentException;
 use ReflectionException;
 use SeoAnalyzer\Metric\File\RobotsMetric;
 use SeoAnalyzer\Metric\File\SitemapMetric;
@@ -47,6 +48,14 @@ class MetricFactory
     ];
 
     /**
+     * @return array<string, class-string<AbstractMetric>> The built-in rule map.
+     */
+    public static function defaults(): array
+    {
+        return self::METRICS;
+    }
+
+    /**
      * @param string $key Metric key, e.g. "page.content.size"
      * @param mixed $inputData
      * @return AbstractMetric
@@ -54,10 +63,11 @@ class MetricFactory
      */
     public static function get(string $key, mixed $inputData = null): AbstractMetric
     {
-        $class = self::METRICS[strtolower($key)] ?? null;
-        if ($class === null) {
-            throw new ReflectionException(sprintf('Metric "%s" does not exist.', $key));
+        try {
+            return (new RuleRegistry())->create($key, $inputData);
+        } catch (InvalidArgumentException $e) {
+            // Keep the legacy exception type for the static factory.
+            throw new ReflectionException($e->getMessage(), 0, $e);
         }
-        return new $class($inputData);
     }
 }

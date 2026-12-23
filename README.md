@@ -1,7 +1,6 @@
 # SEO Analyzer
 
 [![CI](https://github.com/grzegorz-karpiak/seo-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/grzegorz-karpiak/seo-analyzer/actions/workflows/ci.yml)
-[![StyleCI](https://styleci.io/repos/161350613/shield?branch=master)](https://styleci.io/repos/161350613)
 [![Packagist](https://img.shields.io/packagist/v/grgk/seo-analyzer.svg)](https://packagist.org/packages/grgk/seo-analyzer)
 [![PHP](https://img.shields.io/packagist/php-v/grgk/seo-analyzer.svg)](https://packagist.org/packages/grgk/seo-analyzer)
 [![License](https://img.shields.io/packagist/l/grgk/seo-analyzer.svg)](https://opensource.org/licenses/MIT)
@@ -14,8 +13,11 @@ Works as a library and as a CLI tool.
 
 ## Requirements
 
-- PHP 8.2 or higher
+- PHP 8.4.1 or higher
 - `ext-dom`, `ext-libxml`, `ext-mbstring`
+- For analyzing URLs: a cURL-based HTTP handler (the default when `ext-curl`
+  is installed). A handler that cannot pin the validated destination address
+  fails closed with `http.destination_denied`.
 
 ## Installation
 
@@ -30,35 +32,40 @@ composer require grgk/seo-analyzer
 
 use SeoAnalyzer\Analyzer;
 
-$results = (new Analyzer())->analyzeUrl('https://example.com');
+$report = (new Analyzer())->analyzeUrl('https://example.com');
 
-foreach ($results as $name => $result) {
-    printf("[%d] %s: %s\n", $result['negative_impact'], $name, $result['analysis']);
+foreach ($report->findings as $finding) {
+    printf("[%s] %s: %s\n", $finding->severity->value, $finding->ruleId, $finding->message);
 }
 ```
 
-Each result is an array with the following keys:
+The analysis returns a `SeoAnalyzer\Report` value object:
 
-| Key               | Type     | Description                                  |
-|-------------------|----------|----------------------------------------------|
-| `name`            | `string` | Metric name, e.g. `PageMeta`                  |
-| `description`     | `string` | What the metric checks (translated)           |
-| `analysis`        | `string` | Result message with a suggestion (translated) |
-| `value`           | `mixed`  | Raw value the metric was computed from        |
-| `negative_impact` | `int`    | Negative impact on SEO, from 0 (none) to 10   |
+| Property | Type | Description |
+|----------|------|-------------|
+| `specificationVersion` | `string` | Version of the contract in `specification/` |
+| `target` | `array` | Requested/final URL and input source (`url`/`html`) |
+| `response` | `array|null` | HTTP status, headers and redirect chain (URL mode only) |
+| `summary` | `array` | Counts per rule status |
+| `rules` | `RuleResult[]` | One result per executed rule (`ruleId`, `status`) |
+| `findings` | `Finding[]` | Issues from failed rules (`ruleId`, `code`, `severity`, `message`, `recommendation`, `evidence`) |
+| `durationMs` | `int` | Analysis duration |
+
+`$report->toArray()` and `$report->toJson()` return the machine-readable form,
+which validates against `specification/report.schema.json`.
 
 You can also analyze HTML directly - from a string or a file:
 
 ```php
 $analyzer = new Analyzer();
-$results = $analyzer->analyzeHtml('<html><head><title>My page</title></head></html>');
-$results = $analyzer->analyzeFile(__DIR__ . '/page.html');
+$report = $analyzer->analyzeHtml('<html><head><title>My page</title></head></html>');
+$report = $analyzer->analyzeFile(__DIR__ . '/page.html');
 ```
 
 For a keyword analysis, pass the phrase as the second argument:
 
 ```php
-$results = (new Analyzer())->analyzeUrl('https://example.com', 'example keyword');
+$report = (new Analyzer())->analyzeUrl('https://example.com', 'example keyword');
 ```
 
 ## CLI
@@ -72,51 +79,57 @@ vendor/bin/seo-analyzer analyze https://example.com
 # Machine readable JSON, with a Polish locale and a keyword phrase
 vendor/bin/seo-analyzer analyze https://example.com --keyword="php seo" --locale=pl_PL --format=json
 
-# Fail with a non-zero exit code when any metric has impact >= 5 (useful in CI)
-vendor/bin/seo-analyzer analyze https://example.com --fail-on-impact=5
+# Fail with a non-zero exit code when any finding has at least this severity (useful in CI)
+vendor/bin/seo-analyzer analyze https://example.com --fail-on-impact=warning
 
 # Analyze a local HTML file
 vendor/bin/seo-analyzer analyze-file examples/data/example.html
 ```
 
 Available options: `--locale/-l`, `--format/-f` (`table` or `json`),
-`--fail-on-impact`, and `--keyword/-k` for the `analyze` command.
+`--fail-on-impact` (`info`, `warning` or `error`), `--resources` (analyze only,
+robots.txt/sitemap.xml) and `--keyword/-k` for the `analyze` command.
 
-## Available metrics
+## Rules
 
-Results are keyed by metric name. With the default configuration:
+Every rule has a stable dot-separated ID. The full catalog with categories,
+possible severities and limitations lives in [`specification/rules.json`](specification/rules.json)
+(human-readable: [`specification/rules.md`](specification/rules.md)). With the
+default configuration:
 
-| Metric name | Description |
-|-------------|-------------|
-| `PageSSL` | Checks for SSL encryption |
-| `PageRedirect` | Checks URL for redirects |
-| `PageContentSize` | Analyzes page size |
-| `PageContentRatio` | Analyzes the text-to-code ratio |
-| `PageLoadTime` | Analyzes page load time |
-| `PageUrlLength` | Analyzes URL length |
-| `PageMeta` | Analyzes page meta tags |
-| `PageHeaders` | Analyzes page HTML headers |
-| `PageKeywordDensity` | Analyzes keyword density in page content (only when a keyword is given) |
-| `PageHeadersKeywordDensity` | Analyzes keyword density in HTML headers of the page (only when a keyword is given) |
-| `PageAlts` | Analyzes image alt attributes |
-| `PageKeywordHeaders` | Checks the keyword in HTML headers (only when a keyword is given) |
-| `KeywordURL`, `KeywordUrlPath`, `KeywordTitle`, `KeywordDescription` | Checks the keyword in URL, path, title and description (only when a keyword is given) |
-| `FileRobots` | Analyzes the `robots.txt` file |
-| `FileSitemap` | Analyzes the `sitemap.xml` file |
+| Rule ID | Legacy metric | Checks |
+|---------|---------------|--------|
+| `http.ssl` | `PageSSL` | SSL encryption |
+| `http.redirect` | `PageRedirect` | URL redirects |
+| `url.length` | `PageUrlLength` | URL length |
+| `page.load_time` | `PageLoadTime` | Page load time |
+| `meta.tags` | `PageMeta` | Title and description meta tags |
+| `structure.headings` | `PageHeaders` | HTML heading structure |
+| `content.size` | `PageContentSize` | Page size |
+| `content.ratio` | `PageContentRatio` | Text-to-code ratio |
+| `images.alt` | `PageAlts` | Image alt attributes |
+| `keyword.density` | `PageKeywordDensity` | Keyword density in content (without a focus keyword) |
+| `keyword.density.focus` | `KeywordDensityKeyword` | Focus keyword density (with a focus keyword) |
+| `keyword.headings.density` | `PageHeadersKeywordDensity` | Keyword density in headings (with a focus keyword) |
+| `keyword.url` | `KeywordURL` | Focus keyword in the host |
+| `keyword.url_path` | `KeywordUrlPath` | Focus keyword in the path |
+| `keyword.title` | `KeywordTitle` | Focus keyword in the title |
+| `keyword.description` | `KeywordDescription` | Focus keyword in the description |
+| `keyword.headings` | `PageKeywordHeaders` | Focus keyword in H1/H2 |
+| `resources.robots` | `FileRobots` | `robots.txt` (only with `--resources`) |
+| `resources.sitemap` | `FileSitemap` | `sitemap.xml` (only with `--resources`) |
 
-When a keyword phrase is passed to `analyzeUrl()`, the content keyword-density metric is reported as `KeywordDensityKeyword`.
+Keyword rules only run when a focus keyword is supplied; resource rules only
+when resource fetching is enabled.
 
-You can run only selected metrics:
+Register custom or replacement rules through the registry:
 
 ```php
 use SeoAnalyzer\Analyzer;
-use SeoAnalyzer\Factor;
-use SeoAnalyzer\Page;
+use SeoAnalyzer\Metric\RuleRegistry;
 
-$page = new Page('https://example.com');
-$analyzer = new Analyzer($page);
-$analyzer->metrics = $page->setMetrics([Factor::SSL, [Factor::DENSITY_PAGE => 'keywordDensity']]);
-$results = $analyzer->analyze();
+$registry = (new RuleRegistry())->register('page.meta', MyMetaMetric::class);
+$analyzer = new Analyzer(null, $registry);
 ```
 
 ## Configuration
@@ -125,15 +138,93 @@ $results = $analyzer->analyze();
 - **Custom parser**: extend `SeoAnalyzer\Parser\Parser` or implement
   `SeoAnalyzer\Parser\ParserInterface`, then assign it to `Page::$parser` or pass it
   to the `Page` constructor (see `examples/CustomParser.php`).
-- **Custom HTTP client**: implement `SeoAnalyzer\HttpClient\ClientInterface` and pass it
-  to `Analyzer` or `Page`.
+- **Custom transport**: implement `SeoAnalyzer\HttpClient\FetcherInterface` and pass it
+  to `Analyzer` or `Page` (see `examples/custom_fetcher.php`). The built-in
+  `SeoAnalyzer\HttpClient\Client` is the default.
 - **Cache directory**: set the `SEO_ANALYZER_CACHE_DIR` environment variable
   (defaults to the `seo-analyzer` subdirectory of the system temp directory).
   The cache is PSR-16 based.
 
+## URL fetching and security
+
+When analyzing a URL, the HTTP client is hardened by default (see
+[SECURITY.md](SECURITY.md) for the security model and reporting process):
+
+| Limit | Default |
+|-------|---------|
+| Schemes | `http`, `https` only; no credentials in the URL |
+| Destination | validated at connection time and pinned (no loopback, private, link-local, multicast, reserved, documentation or metadata addresses) |
+| Redirects | max 5, every hop re-validated |
+| Connect / total timeout | 5 s / 10 s |
+| Response body | 2 MiB, enforced while streaming (after decompression) |
+| Content types | `text/html`, `application/xhtml+xml` (robots.txt/sitemap.xml: `text/plain`, `application/xml`, `text/xml`) |
+
+The defaults live in `SeoAnalyzer\HttpClient\FetchPolicy`. Pass your own policy
+to `Client`, or per request through the `fetch_policy` option of
+`FetcherInterface::fetch()`:
+
+```php
+use SeoAnalyzer\HttpClient\Client;
+use SeoAnalyzer\HttpClient\FetchPolicy;
+
+$client = new Client(fetchPolicy: new FetchPolicy(
+    maxRedirects: 3,
+    totalTimeout: 5.0,
+    maxBodyBytes: 1048576,
+));
+```
+
+Callers can only tighten the limits, never raise them: the total `timeout`
+request option is capped by the policy and the connect timeout always comes
+from it. Ambient `http_proxy`/`https_proxy` settings are ignored - the client
+sends an empty `proxy` option so libcurl cannot resolve the destination outside
+the validated, pinned address; a proxy is not supported. A custom handler must
+be able to pin the validated address; otherwise the request fails closed.
+`FetchPolicy::$allowedPrivateHosts` is for tests only - never set it in
+production.
+
+Non-success responses raise an exception instead of being returned silently.
+
+### Error codes
+
+Failures carry a stable, machine-readable code
+(`ErrorCodeAwareInterface::errorCode()`, e.g. `$e->errorCode()->value`).
+`Exception::getCode()` stays an integer and is **not** the error code. The codes
+are public API: new ones may be added, existing ones are never renamed.
+
+```php
+use SeoAnalyzer\Analyzer;
+use SeoAnalyzer\HttpClient\ErrorCodeAwareInterface;
+
+try {
+    $results = (new Analyzer())->analyzeUrl('https://example.com');
+} catch (ErrorCodeAwareInterface $e) {
+    $code = $e->errorCode()->value; // e.g. "http.destination_denied"
+    // Match on $code, not on the message: messages may change or be localized.
+}
+```
+
+| Code | Meaning |
+|------|---------|
+| `input.invalid_url` | URL is missing, relative or malformed |
+| `input.scheme_not_allowed` | Scheme other than `http`/`https` |
+| `input.credentials_not_allowed` | URL contains user info |
+| `http.destination_denied` | Destination address is prohibited or cannot be pinned |
+| `http.redirect_policy` | Redirect limit exceeded |
+| `http.timeout` | Connect or total timeout |
+| `http.network_failure` | DNS, connection or TLS failure |
+| `http.response_too_large` | Body exceeds the size limit |
+| `http.unsupported_content_type` | Media type not allowed for this request |
+| `http.response_status` | Non-success status after redirects |
+| `parser.failure` | HTML parsing failed |
+| `rule.failure` | A metric failed |
+| `rule.invalid_config` | Invalid metric configuration |
+
+Migration notes for 1.x users: [UPGRADE-2.0.md](UPGRADE-2.0.md).
+
 ## Translations
 
-Messages are translated by locale. The bundled translations are `en_GB` (default) and `pl_PL`:
+Messages are translated by locale. The bundled translations are `en_GB` (default) and `pl_PL`; a message without a translation stays in English:
 
 ```php
 $results = (new Analyzer())->analyzeUrl('https://example.com', null, 'pl_PL');
@@ -149,6 +240,7 @@ composer install
 composer test        # PHPUnit
 composer stan        # PHPStan (max level)
 composer cs-check    # PHP-CS-Fixer (dry run)
+composer smoke       # consumer install smoke test
 composer check       # all of the above
 ```
 

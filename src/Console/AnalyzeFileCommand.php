@@ -6,8 +6,8 @@ namespace SeoAnalyzer\Console;
 
 use InvalidArgumentException;
 use SeoAnalyzer\Analyzer;
-use SeoAnalyzer\HttpClient\ClientInterface;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
+use SeoAnalyzer\HttpClient\FetcherInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -17,7 +17,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'analyze-file', description: 'Analyzes a web page from a local HTML file')]
 final class AnalyzeFileCommand extends AbstractAnalyzeCommand
 {
-    public function __construct(private readonly ?ClientInterface $client = null)
+    public function __construct(private readonly ?FetcherInterface $fetcher = null)
     {
         parent::__construct();
     }
@@ -35,7 +35,7 @@ final class AnalyzeFileCommand extends AbstractAnalyzeCommand
             throw new InvalidArgumentException('The file argument must be a string.');
         }
         try {
-            $results = (new Analyzer(null, $this->client))->analyzeFile(
+            $report = (new Analyzer($this->fetcher))->analyzeFile(
                 $file,
                 $this->getStringOption($input, 'locale')
             );
@@ -43,7 +43,7 @@ final class AnalyzeFileCommand extends AbstractAnalyzeCommand
             $output->writeln('<error>' . $e->getMessage() . '</error>');
             return Command::FAILURE;
         }
-        $this->printResults($input, $output, $results);
-        return $this->determineExitCode($input, $results);
+        $this->printResults($input, $output, $report);
+        return $this->determineExitCode($input, $report);
     }
 }

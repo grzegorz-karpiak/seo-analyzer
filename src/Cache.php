@@ -18,6 +18,15 @@ class Cache
 
     private const DEFAULT_TTL = 300;
 
+    /**
+     * Returns the cache key for a fetched document, shared by the fetchers and
+     * the analyzer so an already fetched page is not requested twice.
+     */
+    public static function pageContentKey(string $url): string
+    {
+        return 'page_content_' . sha1($url);
+    }
+
     private CacheInterface $adapter;
 
     /**
@@ -25,7 +34,7 @@ class Cache
      * @param string $namespace Cache namespace, separated per project by default.
      * @param string|null $directory Cache directory, defaults to $SEO_ANALYZER_CACHE_DIR or the system temp dir.
      */
-    public function __construct(CacheInterface $adapter = null, string $namespace = self::DEFAULT_NAMESPACE, string $directory = null)
+    public function __construct(?CacheInterface $adapter = null, string $namespace = self::DEFAULT_NAMESPACE, ?string $directory = null)
     {
         if ($adapter !== null) {
             $this->adapter = $adapter;
@@ -48,7 +57,7 @@ class Cache
      * @param int|null $ttl Cache time in seconds. If empty the default ttl is used.
      * @return mixed
      */
-    public function remember(string $key, callable $callback, int $ttl = null): mixed
+    public function remember(string $key, callable $callback, ?int $ttl = null): mixed
     {
         try {
             if ($this->adapter->has($key)) {
@@ -88,7 +97,7 @@ class Cache
      * @param int|null $ttl
      * @return bool
      */
-    public function set(string $cacheKey, mixed $value, int $ttl = null): bool
+    public function set(string $cacheKey, mixed $value, ?int $ttl = null): bool
     {
         try {
             return $this->adapter->set($cacheKey, $value, $ttl);

@@ -4,193 +4,147 @@ declare(strict_types=1);
 
 namespace SeoAnalyzer;
 
-use InvalidArgumentException;
 use SeoAnalyzer\HttpClient\Client;
-use SeoAnalyzer\HttpClient\ClientInterface;
-use SeoAnalyzer\HttpClient\Exception\HttpException;
+use SeoAnalyzer\HttpClient\ErrorCodeAwareInterface;
+use SeoAnalyzer\HttpClient\Exception\ErrorCode;
+use SeoAnalyzer\HttpClient\FetcherInterface;
 use SeoAnalyzer\Metric\AbstractMetric;
-use SeoAnalyzer\Metric\MetricFactory;
+use SeoAnalyzer\Metric\File\RobotsMetric;
+use SeoAnalyzer\Metric\File\SitemapMetric;
+use SeoAnalyzer\Metric\RuleCatalog;
+use SeoAnalyzer\Metric\RuleRegistry;
+use SeoAnalyzer\Resource\ResourceFetcher;
 use Symfony\Component\Translation\Loader\YamlFileLoader;
 use Symfony\Component\Translation\Translator;
 
 class Analyzer
 {
-    /**
-     * @var Page|null Web page to analyze
-     */
-    public ?Page $page = null;
-
-    /**
-     * @var string Default locale to use for translations
-     */
     public string $locale = 'en_GB';
-
-    /**
-     * @var array<string, AbstractMetric> Metrics array
-     */
-    public array $metrics = [];
-
-    public ClientInterface $client;
-
+    public FetcherInterface $fetcher;
+    public RuleRegistry $ruleRegistry;
     public ?Translator $translator = null;
 
-    public function __construct(?Page $page = null, ?ClientInterface $client = null)
+    public function __construct(?FetcherInterface $fetcher = null, ?RuleRegistry $ruleRegistry = null)
     {
-        $this->client = $client ?? new Client();
-        if ($page !== null) {
-            $this->page = $page;
-            $this->locale = $page->locale;
-        }
+        $this->fetcher = $fetcher ?? new Client();
+        $this->ruleRegistry = $ruleRegistry ?? new RuleRegistry();
     }
 
-    /**
-     * Analyzes page at specified url.
-     *
-     * @param string $url Url to analyze
-     * @param string|null $keyword
-     * @param string|null $locale
-     * @return array<string, array{analysis: string, name: string, description: string, value: mixed, negative_impact: int}>
-     * @throws HttpException
-     */
-    public function analyzeUrl(string $url, ?string $keyword = null, ?string $locale = null): array
-    {
-        $locale ??= $this->locale;
-        $this->locale = $locale;
-        $this->page = new Page($url, $locale, $this->client);
-        if ($keyword !== null && $keyword !== '') {
-            $this->page->keyword = $keyword;
-        }
-        return $this->analyze();
+    public function analyzeUrl(
+        string $url,
+        ?string $keyword = null,
+        ?string $locale = null,
+        ?AnalysisOptions $options = null
+    ): Report {
+        $context = AnalysisContext::fromUrl($url, $locale ?? $this->locale, $this->fetcher);
+        return $this->analyze($context, $keyword, $options);
     }
 
-    /**
-     * Analyzes html document from file.
-     *
-     * @param string $filename
-     * @param string|null $locale
-     * @return array<string, array{analysis: string, name: string, description: string, value: mixed, negative_impact: int}>
-     */
-    public function analyzeFile(string $filename, ?string $locale = null): array
+    public function analyzeFile(string $filename, ?string $locale = null): Report
     {
-        if (!is_readable($filename)) {
-            throw new InvalidArgumentException(sprintf('Can not read file "%s".', $filename));
-        }
-        $content = file_get_contents($filename);
-        if ($content === false) {
-            throw new InvalidArgumentException(sprintf('Can not read file "%s".', $filename));
-        }
-        if ($locale !== null && $locale !== '') {
-            $this->locale = $locale;
-        }
-        $this->page = new Page(null, $this->locale, $this->client);
-        $this->page->content = $content;
-        return $this->analyze();
+        $context = AnalysisContext::fromFile($filename, $locale ?? $this->locale);
+        return $this->analyze($context);
     }
 
-    /**
-     * Analyzes html document from string.
-     *
-     * @param string $htmlString
-     * @param string|null $locale
-     * @return array<string, array{analysis: string, name: string, description: string, value: mixed, negative_impact: int}>
-     */
-    public function analyzeHtml(string $htmlString, ?string $locale = null): array
+    public function analyzeHtml(string $htmlString, ?string $locale = null): Report
     {
-        if ($locale !== null && $locale !== '') {
-            $this->locale = $locale;
-        }
-        $this->page = new Page(null, $this->locale, $this->client);
-        $this->page->content = $htmlString;
-        return $this->analyze();
+        $context = AnalysisContext::fromHtml($htmlString, $locale ?? $this->locale);
+        return $this->analyze($context);
     }
 
-    /**
-     * Starts analysis of a Page.
-     *
-     * @return array<string, array{analysis: string, name: string, description: string, value: mixed, negative_impact: int}>
-     */
-    public function analyze(): array
+    public function analyze(AnalysisContext $context, ?string $keyword = null, ?AnalysisOptions $options = null): Report
     {
-        if ($this->page === null) {
-            throw new InvalidArgumentException('No Page to analyze');
+        $startTime = microtime(true);
+        // Reuse the response AnalysisContext already fetched: Page reads the
+        // document from the cache instead of requesting the URL again.
+        if ($context->source === 'url') {
+            $this->primePageContentCache($context);
         }
-        if ($this->metrics === []) {
-            $this->metrics = $this->getMetrics();
-        }
-        $results = [];
-        foreach ($this->metrics as $metric) {
-            $analysis = $metric->analyze();
-            if ($analysis !== '') {
-                $results[$metric->name] = $this->formatResults($metric, $analysis);
+        // HTML input carries no page to fetch: its document URL is metadata only.
+        $url = $context->source === 'url' ? $context->requestedUrl : null;
+        $page = new Page($url, ['locale' => $context->locale], $this->fetcher, null, $this->ruleRegistry);
+        $page->content = $context->content;
+        $page->keyword = $keyword;
+        $page->parse();
+
+        $metrics = $page->getMetrics();
+        if ($options?->fetchResources === true && $context->source === 'url') {
+            $documentUrl = $context->finalUrl ?? $context->requestedUrl;
+            if ($documentUrl !== null) {
+                $resources = (new ResourceFetcher($this->fetcher))->fetchFor($documentUrl);
+                $metrics['file_robots'] = new RobotsMetric($resources->robots);
+                $metrics['file_sitemap'] = new SitemapMetric($resources->sitemap);
             }
         }
-        return $results;
-    }
+        $translator = $this->translator ?? $this->createTranslator($context->locale);
+        $ruleResults = [];
+        $findings = [];
 
-    /**
-     * Returns available metrics list for a Page.
-     *
-     * @return array<string, AbstractMetric>
-     */
-    public function getMetrics(): array
-    {
-        if ($this->page === null) {
-            throw new InvalidArgumentException('No Page to analyze');
-        }
-        return array_merge($this->page->getMetrics(), $this->getFilesMetrics());
-    }
-
-    /**
-     * Returns file related metrics.
-     *
-     * @return array<string, AbstractMetric>
-     */
-    public function getFilesMetrics(): array
-    {
-        if ($this->page === null) {
-            return [];
-        }
-        $host = $this->page->getFactor(Factor::URL_PARSED_HOST);
-        if (!is_string($host) || $host === '') {
-            return [];
-        }
-        $scheme = $this->page->getFactor(Factor::URL_PARSED_SCHEME);
-        $baseUrl = (is_string($scheme) && $scheme !== '' ? $scheme : 'http') . '://' . $host;
-        return [
-            'robots' => MetricFactory::get('file.robots', $this->getFileContent($baseUrl, 'robots.txt')),
-            'sitemap' => MetricFactory::get('file.sitemap', $this->getFileContent($baseUrl, 'sitemap.xml'))
-        ];
-    }
-
-    /**
-     * Downloads file from Page's host.
-     *
-     * @param string $url
-     * @param string $filename
-     * @return string|false
-     */
-    protected function getFileContent(string $url, string $filename): string|false
-    {
-        $cache = new Cache();
-        $fileUrl = $url . '/' . $filename;
-        $content = $cache->remember('file_content_' . sha1($fileUrl), function () use ($fileUrl): string|false {
+        foreach ($metrics as $metricKey => $metric) {
+            $ruleId = RuleCatalog::idFor($metric->name);
             try {
-                return $this->client->get($fileUrl)->getBody()->getContents();
-            } catch (HttpException) {
-                return false;
+                $analysis = $metric->analyze();
+            } catch (\Throwable $e) {
+                $errorCode = $e instanceof ErrorCodeAwareInterface
+                    ? $e->errorCode()->value
+                    : ErrorCode::RULE_FAILURE->value;
+                $ruleResults[] = RuleResult::error($ruleId, $errorCode);
+                continue;
             }
-        }, 300);
-        return is_string($content) ? $content : false;
+            $ruleId = RuleCatalog::idFor($metric->name);
+
+            // Check if metric is not applicable (e.g. transport metrics in HTML mode)
+            if ($metric->value === AbstractMetric::NOT_APPLICABLE || $analysis === AbstractMetric::NOT_APPLICABLE) {
+                $ruleResults[] = RuleResult::notApplicable($ruleId);
+                continue;
+            }
+
+            // Determine if passed or failed based on legacy convention or result
+            // In legacy metrics, passing cases return positive/ok messages or specific strings,
+            // while failures return warning/error descriptions.
+            // Let's identify known passing message patterns or negative impact.
+            $isPassing = $metric->impact === 0 || in_array($analysis, [
+                'The size of your page is ok',
+                'There is nothing to do here as there is no images on the site.',
+                'The url length is ok',
+                'The load time of your page is ok',
+                'SSL is enabled'
+            ], true);
+
+            if ($isPassing) {
+                $ruleResults[] = RuleResult::passed($ruleId);
+            } else {
+                $ruleResults[] = RuleResult::failed($ruleId);
+                $findings[] = new Finding(
+                    ruleId: $ruleId,
+                    code: strtoupper(str_replace('.', '_', (string) preg_replace('/(?<!^)[A-Z]/', '_', $ruleId))),
+                    severity: $metric->impact > 5 ? Severity::ERROR : Severity::WARNING,
+                    message: $translator->trans($analysis),
+                    recommendation: $translator->trans($metric->description),
+                    evidence: ['value' => $metric->value, 'impact' => $metric->impact]
+                );
+            }
+        }
+
+        $durationMs = (int) ((microtime(true) - $startTime) * 1000);
+        return Report::fromContext($context, $ruleResults, $findings, $durationMs);
     }
 
     /**
-     * Sets up the translator for current locale.
-     *
-     * @param string $locale
+     * Stores the already fetched document where Page reads it, so analyzing a
+     * URL does not fetch the same page a second time.
      */
-    public function setUpTranslator(string $locale): void
+    private function primePageContentCache(AnalysisContext $context): void
     {
-        $this->translator = $this->createTranslator($locale);
+        if ($context->requestedUrl === null) {
+            return;
+        }
+        $redirectChain = $context->getRedirectChain();
+        (new Cache())->set(Cache::pageContentKey($context->requestedUrl), [
+            'content' => $context->content,
+            'time' => $context->getLoadTime() ?? 0.0,
+            'redirect' => $redirectChain === [] ? null : (string) end($redirectChain),
+        ]);
     }
 
     /**
@@ -199,7 +153,7 @@ class Analyzer
      * @param string $locale
      * @return Translator
      */
-    private function createTranslator(string $locale): Translator
+    public function createTranslator(string $locale): Translator
     {
         $translator = new Translator($locale);
         $translator->setFallbackLocales(['en_GB']);
@@ -209,24 +163,5 @@ class Analyzer
             $translator->addResource('yaml', $localeFilename, $locale);
         }
         return $translator;
-    }
-
-    /**
-     * Formats metric analysis results.
-     *
-     * @param AbstractMetric $metric
-     * @param string $results
-     * @return array{analysis: string, name: string, description: string, value: mixed, negative_impact: int}
-     */
-    protected function formatResults(AbstractMetric $metric, string $results): array
-    {
-        $translator = $this->translator ?? $this->createTranslator($this->locale);
-        return [
-            'analysis' => $translator->trans($results),
-            'name' => $metric->name,
-            'description' => $translator->trans($metric->description),
-            'value' => $metric->value,
-            'negative_impact' => $metric->impact,
-        ];
     }
 }

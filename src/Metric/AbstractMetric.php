@@ -14,6 +14,11 @@ abstract class AbstractMetric implements MetricInterface
     public const MESSAGE = 'message';
 
     /**
+     * Marker value for a metric that cannot be computed from the available input.
+     */
+    public const NOT_APPLICABLE = 'not_applicable';
+
+    /**
      * @var array<string, array{condition?: mixed, impact?: int, message?: string}> Possible results configuration.
      */
     protected array $results = [];
@@ -63,6 +68,15 @@ abstract class AbstractMetric implements MetricInterface
             }
         }
         return true;
+    }
+
+    /**
+     * Returns the neutral result for a metric that HTML input cannot provide data for.
+     */
+    protected function notApplicableInHtmlMode(): string
+    {
+        $this->impact = 0;
+        return 'Not applicable in HTML mode';
     }
 
     /**

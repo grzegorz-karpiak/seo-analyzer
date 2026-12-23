@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\TestCase;
 
+use SeoAnalyzer\Metric\Page\Content\SizeMetric;
+use SeoAnalyzer\Metric\RuleRegistry;
 use SeoAnalyzer\Page;
 use Tests\TestCase;
 
@@ -13,7 +15,7 @@ final class PageTest extends TestCase
     {
         $url = 'https://www.example.org';
         $html = '<html lang="en"><body><p>testing</p></body></html>';
-        $clientMock = $this->getClientMock($html);
+        $clientMock = $this->getFetcherMock($html);
         $page = new Page($url, 'en_GB', $clientMock);
 
         self::assertSame($html, $page->content);
@@ -31,10 +33,21 @@ final class PageTest extends TestCase
     public function testGetMetricsPassWithUrl(): void
     {
         $html = '<html lang="en"><body><p>testing</p></body></html>';
-        $clientMock = $this->getClientMock($html);
+        $clientMock = $this->getFetcherMock($html);
         $page = new Page(null, null, $clientMock);
         $page->url = 'http://www.example.org';
 
         self::assertNotEmpty($page->getMetrics());
+    }
+
+    public function testSetMetricsUsesTheInjectedRuleRegistry(): void
+    {
+        $registry = new RuleRegistry(['page.meta' => SizeMetric::class]);
+        $html = '<html lang="en"><head><title>Example</title></head></html>';
+        $page = new Page('https://www.example.org', [], $this->getFetcherMock($html), null, $registry);
+
+        $metrics = $page->setMetrics(['meta']);
+
+        self::assertInstanceOf(SizeMetric::class, $metrics['page_meta']);
     }
 }

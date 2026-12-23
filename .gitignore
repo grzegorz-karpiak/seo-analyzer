@@ -5,3 +5,11 @@
 /.php-cs-fixer.cache
 /build/
 /coverage/
+/.opencode/
+/docs/
+/opencode.jsonc
+/scripts/plan-check.sh
+/scripts/ralph.sh
+/scripts/triage.sh
+tests/ruleset/strict-types.md
+AGENTS.md

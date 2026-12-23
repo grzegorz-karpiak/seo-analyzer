@@ -18,11 +18,11 @@ All checks must pass before a pull request is merged:
 composer check       # tests + static analysis + code style
 composer test        # PHPUnit
 composer stan        # PHPStan (max level)
-composer cs-check    # PHP-CS-Fixer dry run
+composer cs-check    # PHP-CS-Fixer dry run (project rules)
 composer cs-fix      # automatically fix code style
 ```
 
-The CI runs the test suite on PHP 8.2, 8.3 and 8.4.
+The CI runs the test suite on PHP 8.4, 8.5 and 8.6 (8.4 is the minimum supported version).
 
 ## Guidelines
 

@@ -15,6 +15,9 @@ class LoadTimeMetric extends AbstractMetric
      */
     public function analyze(): string
     {
+        if ($this->value === self::NOT_APPLICABLE) {
+            return $this->notApplicableInHtmlMode();
+        }
         if (!is_numeric($this->value)) {
             return 'The page load time could not be measured';
         }

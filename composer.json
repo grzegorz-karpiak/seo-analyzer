@@ -43,36 +43,42 @@
     "stan": "phpstan analyse",
     "cs-check": "php-cs-fixer check --diff",
     "cs-fix": "php-cs-fixer fix",
+    "smoke": "bash scripts/consumer-smoke.sh",
     "check": [
       "@test",
       "@stan",
-      "@cs-check"
+      "@cs-check",
+      "@smoke"
     ]
   },
   "config": {
     "sort-packages": true,
     "platform": {
-      "php": "8.2.0"
+      "php": "8.4.1"
     }
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
   "require": {
-    "php": "^8.2",
+    "php": "^8.4.1",
     "ext-dom": "*",
     "ext-libxml": "*",
     "ext-mbstring": "*",
     "guzzlehttp/guzzle": "^8.8",
     "psr/simple-cache": "^3.0",
-    "symfony/cache": "^7.4",
-    "symfony/console": "^7.4",
-    "symfony/translation": "^7.4",
-    "symfony/yaml": "^7.4"
+    "symfony/cache": "^8.2",
+    "symfony/console": "^8.2",
+    "symfony/translation": "^8.2",
+    "symfony/yaml": "^8.2"
   },
   "require-dev": {
     "friendsofphp/php-cs-fixer": "^3.95",
+    "justinrainbow/json-schema": "^5.2",
     "phpstan/phpstan": "^2.4",
     "phpstan/phpstan-strict-rules": "^2.1",
-    "phpunit/phpunit": "^11.5"
+    "phpunit/phpunit": "^13.0"
+  },
+  "suggest": {
+    "ext-curl": "Required to analyze URLs: the default HTTP handler pins the validated destination address with cURL"
   }
 }
