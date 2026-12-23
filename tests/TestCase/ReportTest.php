@@ -35,9 +35,9 @@ final class ReportTest extends TestCase
         self::assertSame(RuleStatus::NOT_APPLICABLE, $notApplicable->status);
         self::assertTrue($notApplicable->isSkippedOrNotApplicable());
 
-        $error = RuleResult::error('content.parse', 'PARSER_FAILURE', 2);
+        $error = RuleResult::error('content.parse', 'parser.failure', 2);
         self::assertSame(RuleStatus::ERROR, $error->status);
-        self::assertSame('PARSER_FAILURE', $error->errorCode);
+        self::assertSame('parser.failure', $error->errorCode);
         self::assertTrue($error->isError());
     }
 
@@ -58,9 +58,9 @@ final class ReportTest extends TestCase
             'durationMs' => 15,
         ], $array);
 
-        $errorResult = RuleResult::error('test.rule', 'RULE_FAILURE', 5);
+        $errorResult = RuleResult::error('test.rule', 'rule.failure', 5);
         $errorArray = $errorResult->toArray();
-        self::assertSame('RULE_FAILURE', $errorArray['errorCode']);
+        self::assertSame('rule.failure', $errorArray['errorCode']);
     }
 
     public function testFindingCreation(): void
@@ -262,7 +262,7 @@ final class ReportTest extends TestCase
     {
         $context = AnalysisContext::fromHtml('<html></html>');
         $ruleResults = [
-            RuleResult::error('content.parse', 'PARSER_FAILURE', 10),
+            RuleResult::error('content.parse', 'parser.failure', 10),
         ];
         $findings = [];
 
@@ -274,6 +274,6 @@ final class ReportTest extends TestCase
 
         $ruleArray = $report->rules[0]->toArray();
         self::assertSame('error', $ruleArray['status']);
-        self::assertSame('PARSER_FAILURE', $ruleArray['errorCode']);
+        self::assertSame('parser.failure', $ruleArray['errorCode']);
     }
 }

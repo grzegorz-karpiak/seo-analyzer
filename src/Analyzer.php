@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace SeoAnalyzer;
 
 use SeoAnalyzer\HttpClient\Client;
+use SeoAnalyzer\HttpClient\ErrorCodeAwareInterface;
+use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\FetcherInterface;
 use SeoAnalyzer\Metric\AbstractMetric;
 use SeoAnalyzer\Metric\File\RobotsMetric;
@@ -53,7 +55,14 @@ class Analyzer
     public function analyze(AnalysisContext $context, ?string $keyword = null, ?AnalysisOptions $options = null): Report
     {
         $startTime = microtime(true);
-        $page = new Page($context->requestedUrl, ['locale' => $context->locale], $this->fetcher, null, $this->ruleRegistry);
+        // Reuse the response AnalysisContext already fetched: Page reads the
+        // document from the cache instead of requesting the URL again.
+        if ($context->source === 'url') {
+            $this->primePageContentCache($context);
+        }
+        // HTML input carries no page to fetch: its document URL is metadata only.
+        $url = $context->source === 'url' ? $context->requestedUrl : null;
+        $page = new Page($url, ['locale' => $context->locale], $this->fetcher, null, $this->ruleRegistry);
         $page->content = $context->content;
         $page->keyword = $keyword;
         $page->parse();
@@ -67,11 +76,21 @@ class Analyzer
                 $metrics['file_sitemap'] = new SitemapMetric($resources->sitemap);
             }
         }
+        $translator = $this->translator ?? $this->createTranslator($context->locale);
         $ruleResults = [];
         $findings = [];
 
         foreach ($metrics as $metricKey => $metric) {
-            $analysis = $metric->analyze();
+            $ruleId = RuleCatalog::idFor($metric->name);
+            try {
+                $analysis = $metric->analyze();
+            } catch (\Throwable $e) {
+                $errorCode = $e instanceof ErrorCodeAwareInterface
+                    ? $e->errorCode()->value
+                    : ErrorCode::RULE_FAILURE->value;
+                $ruleResults[] = RuleResult::error($ruleId, $errorCode);
+                continue;
+            }
             $ruleId = RuleCatalog::idFor($metric->name);
 
             // Check if metric is not applicable (e.g. transport metrics in HTML mode)
@@ -100,8 +119,8 @@ class Analyzer
                     ruleId: $ruleId,
                     code: strtoupper(str_replace('.', '_', (string) preg_replace('/(?<!^)[A-Z]/', '_', $ruleId))),
                     severity: $metric->impact > 5 ? Severity::ERROR : Severity::WARNING,
-                    message: $analysis,
-                    recommendation: $metric->description,
+                    message: $translator->trans($analysis),
+                    recommendation: $translator->trans($metric->description),
                     evidence: ['value' => $metric->value, 'impact' => $metric->impact]
                 );
             }
@@ -109,6 +128,23 @@ class Analyzer
 
         $durationMs = (int) ((microtime(true) - $startTime) * 1000);
         return Report::fromContext($context, $ruleResults, $findings, $durationMs);
+    }
+
+    /**
+     * Stores the already fetched document where Page reads it, so analyzing a
+     * URL does not fetch the same page a second time.
+     */
+    private function primePageContentCache(AnalysisContext $context): void
+    {
+        if ($context->requestedUrl === null) {
+            return;
+        }
+        $redirectChain = $context->getRedirectChain();
+        (new Cache())->set(Cache::pageContentKey($context->requestedUrl), [
+            'content' => $context->content,
+            'time' => $context->getLoadTime() ?? 0.0,
+            'redirect' => $redirectChain === [] ? null : (string) end($redirectChain),
+        ]);
     }
 
     /**

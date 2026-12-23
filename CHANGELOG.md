@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-23
+
 ### Added
 
 - Unified analysis contract: `AnalysisContext` (URL, HTML string or file
@@ -15,9 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - JSON Schema validation and parity tests for the report contract
   (`tests/TestCase/ParityTest.php`, dev dependency `justinrainbow/json-schema`).
 - Fetcher extension point: `FetcherInterface` and the `FetchResponse` value
-  object, with `ClientFetcher` adapting the built-in client and
-  `FetcherClientAdapter` keeping `ClientInterface` working until it is phased
-  out. `Analyzer` accepts a client or a fetcher.
+  object; `Analyzer` accepts any fetcher and the built-in
+  `SeoAnalyzer\HttpClient\Client` implements the interface.
 - `RuleRegistry` for adding or replacing rules and `AnalysisOptions` for
   per-analysis switches; `Analyzer` and `Page` use the registry.
 - Opt-in robots.txt/sitemap.xml analysis through
@@ -31,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   statuses, and limitations.
 - Conformance fixtures and tests for the report contract
   (`tests/TestCase/ConformanceTest.php`, `tests/TestCase/RuleCatalogTest.php`).
+- `SeoAnalyzer\Version` as the single source of the package version, used by
+  the CLI application and the HTTP user agent.
 
 ### Changed
 
@@ -48,6 +51,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A missing robots.txt is no longer reported as a passed check: the legacy
   `'no' = pass` heuristic was removed from `Analyzer`.
+- A rule that throws no longer aborts the whole analysis: it is reported as an
+  error result with its stable `ErrorCode`, and the other rules still run.
+- `--locale` now translates finding messages and recommendations; the
+  translator was never applied by the 2.x pipeline.
+- HTML input with a document URL no longer triggers HTTP requests: the
+  document URL is metadata, not a page to fetch.
+- The CLI reports the package version instead of the hardcoded `1.1.0`.
+- URL analysis reuses the response fetched by `AnalysisContext` instead of
+  fetching the same document twice.
 
 ### Removed
 
@@ -55,6 +67,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `RedirectHistoryAwareInterface`: `FetcherInterface` is the only transport
   extension point (D-016). `Analyzer::$client` and `Page::$client` are renamed
   to `$fetcher`.
+- `composer psr-check`, `scripts/psr-check.sh`, `.php-cs-fixer.psr12.php` and
+  `.styleci.yml`: the StyleCI integration is retired, and `composer cs-check`
+  (which includes `@PSR12`) remains the style gate.
+- The unused `$parser` argument of `AnalysisContext::fromUrl()`; a custom
+  parser is still assigned through `Page`.
 
 ## [2.0.0-alpha.1] - 2026-12-22
 

@@ -13,6 +13,8 @@ current version is in `VERSION`.
   `keyword.density.focus`); the legacy class-derived names (`PageMeta`,
   `KeywordTitle`) are kept for migration only.
 - `Finding.code` is documented as the uppercase issue code within a rule.
+- `RuleResult.errorCode` carries a stable `ErrorCode` value (`rule.failure`),
+  not an uppercase issue code.
 - `Report.specificationVersion` reports `1.0.0`.
 
 ## 0.1.0 - 2026-12-22

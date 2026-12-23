@@ -41,7 +41,6 @@
     "test": "phpunit",
     "coverage": "phpunit --coverage-html ./coverage",
     "stan": "phpstan analyse",
-    "psr-check": "bash scripts/psr-check.sh",
     "cs-check": "php-cs-fixer check --diff",
     "cs-fix": "php-cs-fixer fix",
     "smoke": "bash scripts/consumer-smoke.sh",
@@ -78,5 +77,8 @@
     "phpstan/phpstan": "^2.4",
     "phpstan/phpstan-strict-rules": "^2.1",
     "phpunit/phpunit": "^13.0"
+  },
+  "suggest": {
+    "ext-curl": "Required to analyze URLs: the default HTTP handler pins the validated destination address with cURL"
   }
 }

@@ -28,6 +28,7 @@ use RuntimeException;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
+use SeoAnalyzer\Version;
 
 /**
  * @phpstan-type RequestOptions array{
@@ -45,7 +46,7 @@ use SeoAnalyzer\HttpClient\Exception\InputException;
  */
 class Client implements FetcherInterface
 {
-    private const USER_AGENT = 'grgk-seo-analyzer/2.0';
+    private const USER_AGENT = 'grgk-seo-analyzer/' . Version::VERSION;
 
     private const DEFAULT_OPTIONS = [
         'headers' => [

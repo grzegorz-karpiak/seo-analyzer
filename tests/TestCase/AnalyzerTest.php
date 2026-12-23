@@ -11,9 +11,11 @@ use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\FetcherInterface;
 use SeoAnalyzer\HttpClient\FetchResponse;
+use SeoAnalyzer\Metric\RuleRegistry;
 use SeoAnalyzer\Report;
 use SeoAnalyzer\RuleStatus;
 use Tests\TestCase;
+use Tests\TestCase\Metric\Mock\ThrowingTestMetric;
 
 final class AnalyzerTest extends TestCase
 {
@@ -278,5 +280,85 @@ final class AnalyzerTest extends TestCase
         $report2 = $analyzer->analyzeUrl('http://www.example.org');
         $ruleIds2 = array_map(fn ($r) => $r->ruleId, $report2->rules);
         self::assertNotContains('keyword.title', $ruleIds2);
+    }
+
+    public function testAnalyzeTranslatesMessagesForTheContextLocale(): void
+    {
+        $html = '<html lang="en"><head></head><body></body></html>';
+
+        $english = $this->findingMessages((new Analyzer())->analyzeHtml($html));
+        $polish = $this->findingMessages((new Analyzer())->analyzeHtml($html, 'pl_PL'));
+
+        self::assertArrayHasKey('meta.tags', $english);
+        self::assertArrayHasKey('meta.tags', $polish);
+        self::assertNotSame($english['meta.tags'] ?? null, $polish['meta.tags'] ?? null);
+    }
+
+    public function testARuleFailureIsIsolatedInTheReport(): void
+    {
+        $registry = (new RuleRegistry())->register('page.meta', ThrowingTestMetric::class);
+
+        $report = (new Analyzer(null, $registry))->analyzeHtml(
+            '<html lang="en"><head><title>Example page title</title></head><body><h1>Hi</h1></body></html>'
+        );
+
+        $errorRule = null;
+        foreach ($report->rules as $rule) {
+            if ($rule->ruleId === 'meta.tags') {
+                $errorRule = $rule;
+                break;
+            }
+        }
+        if ($errorRule === null) {
+            throw new \RuntimeException('The meta.tags rule result is missing');
+        }
+        self::assertSame(RuleStatus::ERROR, $errorRule->status);
+        self::assertSame(ErrorCode::RULE_FAILURE->value, $errorRule->errorCode);
+        self::assertGreaterThan(1, $report->summary['rulesTotal']);
+    }
+
+    public function testHtmlWithDocumentUrlDoesNotFetch(): void
+    {
+        $fetcher = $this->createMock(FetcherInterface::class);
+        $fetcher->expects(self::never())->method('fetch');
+
+        $context = AnalysisContext::fromHtml(
+            '<html lang="en"><head><title>Example page title</title></head><body><h1>Hi</h1></body></html>',
+            'en_GB',
+            'http://example.com/page'
+        );
+        $report = (new Analyzer($fetcher))->analyze($context);
+
+        self::assertSame('html', $report->target['source']);
+        self::assertSame('http://example.com/page', $report->target['requestedUrl']);
+    }
+
+    public function testAnalyzeUrlFetchesTheDocumentOnce(): void
+    {
+        $fetcher = $this->createMock(FetcherInterface::class);
+        $fetcher->expects(self::once())->method('fetch')->willReturn(new FetchResponse(
+            finalUrl: 'https://www.example.org',
+            statusCode: 200,
+            headers: ['Content-Type' => ['text/html']],
+            body: '<html lang="en"><head><title>Example page title</title></head><body><h1>Hi</h1></body></html>',
+            redirectChain: [],
+            loadTime: 0.01,
+        ));
+
+        $report = (new Analyzer($fetcher))->analyzeUrl('https://www.example.org');
+
+        self::assertSame('url', $report->target['source']);
+    }
+
+    /**
+     * @return array<string, string> Rule ID => finding message
+     */
+    private function findingMessages(Report $report): array
+    {
+        $messages = [];
+        foreach ($report->findings as $finding) {
+            $messages[$finding->ruleId] = $finding->message;
+        }
+        return $messages;
     }
 }

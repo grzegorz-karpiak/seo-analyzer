@@ -1,7 +1,6 @@
 # SEO Analyzer
 
 [![CI](https://github.com/grzegorz-karpiak/seo-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/grzegorz-karpiak/seo-analyzer/actions/workflows/ci.yml)
-[![StyleCI](https://styleci.io/repos/161350613/shield?branch=master)](https://styleci.io/repos/161350613)
 [![Packagist](https://img.shields.io/packagist/v/grgk/seo-analyzer.svg)](https://packagist.org/packages/grgk/seo-analyzer)
 [![PHP](https://img.shields.io/packagist/php-v/grgk/seo-analyzer.svg)](https://packagist.org/packages/grgk/seo-analyzer)
 [![License](https://img.shields.io/packagist/l/grgk/seo-analyzer.svg)](https://opensource.org/licenses/MIT)
@@ -80,15 +79,16 @@ vendor/bin/seo-analyzer analyze https://example.com
 # Machine readable JSON, with a Polish locale and a keyword phrase
 vendor/bin/seo-analyzer analyze https://example.com --keyword="php seo" --locale=pl_PL --format=json
 
-# Fail with a non-zero exit code when any metric has impact >= 5 (useful in CI)
-vendor/bin/seo-analyzer analyze https://example.com --fail-on-impact=5
+# Fail with a non-zero exit code when any finding has at least this severity (useful in CI)
+vendor/bin/seo-analyzer analyze https://example.com --fail-on-impact=warning
 
 # Analyze a local HTML file
 vendor/bin/seo-analyzer analyze-file examples/data/example.html
 ```
 
 Available options: `--locale/-l`, `--format/-f` (`table` or `json`),
-`--fail-on-impact`, and `--keyword/-k` for the `analyze` command.
+`--fail-on-impact` (`info`, `warning` or `error`), `--resources` (analyze only,
+robots.txt/sitemap.xml) and `--keyword/-k` for the `analyze` command.
 
 ## Rules
 
@@ -224,7 +224,7 @@ Migration notes for 1.x users: [UPGRADE-2.0.md](UPGRADE-2.0.md).
 
 ## Translations
 
-Messages are translated by locale. The bundled translations are `en_GB` (default) and `pl_PL`:
+Messages are translated by locale. The bundled translations are `en_GB` (default) and `pl_PL`; a message without a translation stays in English:
 
 ```php
 $results = (new Analyzer())->analyzeUrl('https://example.com', null, 'pl_PL');
@@ -240,6 +240,7 @@ composer install
 composer test        # PHPUnit
 composer stan        # PHPStan (max level)
 composer cs-check    # PHP-CS-Fixer (dry run)
+composer smoke       # consumer install smoke test
 composer check       # all of the above
 ```
 

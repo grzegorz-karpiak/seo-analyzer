@@ -10,8 +10,6 @@ use SeoAnalyzer\HttpClient\Exception\ErrorCode;
 use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
 use SeoAnalyzer\HttpClient\FetcherInterface;
-use SeoAnalyzer\Parser\Parser;
-use SeoAnalyzer\Parser\ParserInterface;
 
 /**
  * Value object representing the unified analysis input context.
@@ -54,7 +52,6 @@ final class AnalysisContext
      * @param string $url
      * @param string|null $locale
      * @param FetcherInterface|null $fetcher
-     * @param ParserInterface|null $parser
      * @return self
      * @throws HttpException
      * @throws InputException
@@ -62,11 +59,9 @@ final class AnalysisContext
     public static function fromUrl(
         string $url,
         ?string $locale = null,
-        ?FetcherInterface $fetcher = null,
-        ?ParserInterface $parser = null
+        ?FetcherInterface $fetcher = null
     ): self {
         $fetcher = $fetcher ?? new Client();
-        $parser = $parser ?? new Parser();
 
         // Normalize and validate URL
         $url = self::normalizeUrl($url);

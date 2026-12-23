@@ -21,8 +21,8 @@
         },
         "errorCode": {
           "type": ["string", "null"],
-          "description": "Error code when status is 'error' (from errors.schema.json)",
-          "pattern": "^[A-Z_]+$"
+          "description": "Stable ErrorCode value when status is 'error' (from errors.schema.json, e.g. rule.failure)",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
         },
         "durationMs": {
           "type": ["integer", "null"],

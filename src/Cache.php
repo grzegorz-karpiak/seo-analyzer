@@ -18,6 +18,15 @@ class Cache
 
     private const DEFAULT_TTL = 300;
 
+    /**
+     * Returns the cache key for a fetched document, shared by the fetchers and
+     * the analyzer so an already fetched page is not requested twice.
+     */
+    public static function pageContentKey(string $url): string
+    {
+        return 'page_content_' . sha1($url);
+    }
+
     private CacheInterface $adapter;
 
     /**

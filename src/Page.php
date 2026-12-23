@@ -222,7 +222,7 @@ class Page
         }
         $url = $this->url;
         $cache = new Cache();
-        $factors = $cache->remember('page_content_' . sha1($url), function () use ($url): array {
+        $factors = $cache->remember(Cache::pageContentKey($url), function () use ($url): array {
             $fetched = $this->fetcher->fetch($url);
             $redirects = $fetched->redirectChain;
             $redirect = $redirects !== [] ? end($redirects) : null;
