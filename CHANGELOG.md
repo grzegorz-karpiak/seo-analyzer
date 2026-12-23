@@ -60,6 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The CLI reports the package version instead of the hardcoded `1.1.0`.
 - URL analysis reuses the response fetched by `AnalysisContext` instead of
   fetching the same document twice.
+- The CLI binary resolves the consuming project's autoloader through Composer's
+  bin proxy, so `vendor/bin/seo-analyzer` works in a symlinked path install.
 
 ### Removed
 

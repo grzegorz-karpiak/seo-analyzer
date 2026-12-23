@@ -5,10 +5,16 @@ declare(strict_types=1);
 
 use SeoAnalyzer\Console\Application;
 
-foreach ([
+$autoloadFiles = [
     __DIR__ . '/../vendor/autoload.php',
     __DIR__ . '/../../../autoload.php',
-] as $autoloadFile) {
+];
+// Composer's bin proxy (vendor/bin/*) exports the consuming project's
+// autoloader; symlinked path installs have no vendor directory next to the bin.
+if (isset($GLOBALS['_composer_autoload_path']) && is_string($GLOBALS['_composer_autoload_path'])) {
+    array_unshift($autoloadFiles, $GLOBALS['_composer_autoload_path']);
+}
+foreach ($autoloadFiles as $autoloadFile) {
     if (is_file($autoloadFile)) {
         require $autoloadFile;
         break;
