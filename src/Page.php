@@ -7,7 +7,6 @@ namespace SeoAnalyzer;
 use InvalidArgumentException;
 use SeoAnalyzer\HttpClient\Client;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
-use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
 use SeoAnalyzer\HttpClient\FetcherInterface;
 use SeoAnalyzer\Metric\AbstractMetric;
@@ -97,8 +96,9 @@ class Page
         }
         $this->setConfig($config ?? []);
         if ($url !== null && $url !== '') {
+            // Validation and URL-only factors stay eager; the document is
+            // fetched lazily by getContent()/parse() (D-018 option A).
             $this->url = $this->setUpUrl($url);
-            $this->getContent();
         }
     }
 
@@ -204,9 +204,6 @@ class Page
         $this->setFactor(Factor::LOAD_TIME, $pageLoadFactors['time']);
         $this->content = $pageLoadFactors['content'];
         $this->setFactor(Factor::REDIRECT, $pageLoadFactors['redirect']);
-        if ($this->getFactor(Factor::SSL) !== true && $this->getSSLResponseCode() === 200) {
-            $this->setFactor(Factor::SSL, true);
-        }
     }
 
     /**
@@ -243,29 +240,6 @@ class Page
             'time' => is_numeric($time) ? (float) $time : 0.0,
             'redirect' => is_string($redirect) ? $redirect : null
         ];
-    }
-
-    /**
-     * Returns https response code.
-     *
-     * @param int $ttl Cache ttl in seconds.
-     * @return int|false Http code or false on failure.
-     */
-    protected function getSSLResponseCode(int $ttl = 300): int|false
-    {
-        if ($this->url === null || $this->url === '') {
-            return false;
-        }
-        $httpsUrl = preg_replace('/^http:/i', 'https:', $this->url) ?? $this->url;
-        $cache = new Cache();
-        $responseCode = $cache->remember('https_response_code_' . sha1($httpsUrl), function () use ($httpsUrl): int|false {
-            try {
-                return $this->fetcher->fetch($httpsUrl)->statusCode;
-            } catch (HttpException) {
-                return false;
-            }
-        }, $ttl);
-        return is_int($responseCode) ? $responseCode : false;
     }
 
     /**

@@ -157,6 +157,19 @@ IDs (D-017). The catalog is `specification/rules.json`.
   `fetch(string $url, array $options = []): FetchResponse` - see
   `examples/custom_fetcher.php`.
 
+## Page fetching
+
+`Page` no longer performs network I/O when it is constructed: `new Page($url)`
+only normalizes and validates the URL and sets the URL-only factors.
+`Page::parse()` (or an explicit `Page::getContent()`) fetches the document
+lazily and keeps the cache-backed path for direct `Page` usage.
+
+`Analyzer::analyze()` reuses the response already fetched by
+`AnalysisContext`, so `analyzeUrl()` still performs exactly one HTTP request.
+The `ssl` factor now comes from the final URL scheme instead of a separate
+HTTPS probe, and the protected `Page::getSSLResponseCode()` method is removed;
+subclasses that relied on it must inspect the URL scheme themselves.
+
 ## Error codes
 
 Failures implement `SeoAnalyzer\HttpClient\ErrorCodeAwareInterface`:

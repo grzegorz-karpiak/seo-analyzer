@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `Page` no longer fetches the URL in its constructor: `parse()` (or an
+  explicit `getContent()`) loads the document lazily, and `Analyzer` reuses the
+  `AnalysisContext` response and supplies load time, redirect and SSL factors
+  from it (D-018 option A). The SSL factor now comes from the final URL scheme
+  instead of a separate HTTPS probe.
+
+### Removed
+
+- `Page::getSSLResponseCode()`, the protected HTTPS probe used by the old
+  constructor fetch.
+
 ## [2.0.0] - 2026-12-23
 
 ### Added

@@ -55,14 +55,19 @@ class Analyzer
     public function analyze(AnalysisContext $context, ?string $keyword = null, ?AnalysisOptions $options = null): Report
     {
         $startTime = microtime(true);
-        // Reuse the response AnalysisContext already fetched: Page reads the
-        // document from the cache instead of requesting the URL again.
-        if ($context->source === 'url') {
-            $this->primePageContentCache($context);
-        }
         // HTML input carries no page to fetch: its document URL is metadata only.
         $url = $context->source === 'url' ? $context->requestedUrl : null;
         $page = new Page($url, ['locale' => $context->locale], $this->fetcher, null, $this->ruleRegistry);
+        if ($context->source === 'url') {
+            // Reuse the response AnalysisContext already fetched: Page must not
+            // request the document again (D-018 option A).
+            $redirectChain = $context->getRedirectChain();
+            $page->setFactors([
+                Factor::LOAD_TIME => $context->getLoadTime() ?? 0.0,
+                Factor::REDIRECT => $redirectChain === [] ? null : (string) end($redirectChain),
+                Factor::SSL => $context->isSecure(),
+            ]);
+        }
         $page->content = $context->content;
         $page->keyword = $keyword;
         $page->parse();
@@ -128,23 +133,6 @@ class Analyzer
 
         $durationMs = (int) ((microtime(true) - $startTime) * 1000);
         return Report::fromContext($context, $ruleResults, $findings, $durationMs);
-    }
-
-    /**
-     * Stores the already fetched document where Page reads it, so analyzing a
-     * URL does not fetch the same page a second time.
-     */
-    private function primePageContentCache(AnalysisContext $context): void
-    {
-        if ($context->requestedUrl === null) {
-            return;
-        }
-        $redirectChain = $context->getRedirectChain();
-        (new Cache())->set(Cache::pageContentKey($context->requestedUrl), [
-            'content' => $context->content,
-            'time' => $context->getLoadTime() ?? 0.0,
-            'redirect' => $redirectChain === [] ? null : (string) end($redirectChain),
-        ]);
     }
 
     /**

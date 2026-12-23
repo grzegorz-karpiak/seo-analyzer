@@ -706,8 +706,9 @@ final class UrlPolicyTest extends TestCase
             fetchPolicy: new FetchPolicy(maxBodyBytes: 10)
         );
 
+        $page = new Page('http://example.com/', null, $client);
         try {
-            new Page('http://example.com/', null, $client);
+            $page->parse();
             self::fail('Expected HttpException from Page for an oversized body.');
         } catch (HttpException $e) {
             self::assertSame(ErrorCode::HTTP_RESPONSE_TOO_LARGE, $e->errorCode());
