@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Rule coverage expansion (Stage 5): `meta.canonical`, `meta.canonical.cross_origin`,
+  `meta.robots`, `structure.language`, `links.internal`, `links.text` and
+  `http.x_robots_tag` rules with `ParserExtensionInterface` implemented by
+  `Parser`, extension factors wired through `Page`, and `pl_PL` translations.
+
 ### Changed
 
 - `Page` no longer fetches the URL in its constructor: `parse()` (or an

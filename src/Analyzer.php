@@ -66,6 +66,15 @@ class Analyzer
                 Factor::LOAD_TIME => $context->getLoadTime() ?? 0.0,
                 Factor::REDIRECT => $redirectChain === [] ? null : (string) end($redirectChain),
                 Factor::SSL => $context->isSecure(),
+                Factor::DOCUMENT_URL => $context->finalUrl ?? $context->requestedUrl,
+                Factor::HTTP_HEADERS => $context->getHeaders(),
+            ]);
+        } else {
+            // HTML/file mode: document URL is metadata only; transport headers
+            // are not applicable.
+            $page->setFactors([
+                Factor::DOCUMENT_URL => $context->finalUrl ?? $context->requestedUrl,
+                Factor::HTTP_HEADERS => AbstractMetric::NOT_APPLICABLE,
             ]);
         }
         $page->content = $context->content;

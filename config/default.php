@@ -23,6 +23,13 @@ return [
         [Factor::KEYWORD_TITLE => 'keyword'],
         [Factor::KEYWORD_DESCRIPTION => 'keyword'],
         Factor::KEYWORD_HEADERS,
-        [Factor::KEYWORD_DENSITY => 'keywordDensity']
+        [Factor::KEYWORD_DENSITY => 'keywordDensity'],
+        [Factor::CANONICAL => 'canonical'],
+        [Factor::CANONICAL_ORIGIN => 'canonicalorigin'],
+        [Factor::ROBOTS => 'robots'],
+        [Factor::LANGUAGE => 'language'],
+        [Factor::LINKS_INTERNAL => 'links.internal'],
+        [Factor::LINKS_TEXT => 'links.text'],
+        [Factor::X_ROBOTS_TAG => 'x_robots_tag'],
     ]
 ];

@@ -104,9 +104,15 @@ default configuration:
 | `url.length` | `PageUrlLength` | URL length |
 | `page.load_time` | `PageLoadTime` | Page load time |
 | `meta.tags` | `PageMeta` | Title and description meta tags |
+| `meta.canonical` | `PageCanonical` | Canonical link presence, validity and self-reference |
+| `meta.canonical.cross_origin` | `PageCanonicalOrigin` | Canonical link on another origin |
+| `meta.robots` | `PageRobots` | Meta robots directives |
 | `structure.headings` | `PageHeaders` | HTML heading structure |
+| `structure.language` | `PageLanguage` | Document language declaration |
 | `content.size` | `PageContentSize` | Page size |
 | `content.ratio` | `PageContentRatio` | Text-to-code ratio |
+| `links.internal` | `PageLinksInternal` | Presence of internal links |
+| `links.text` | `PageLinksText` | Anchor text quality and placeholder hrefs |
 | `images.alt` | `PageAlts` | Image alt attributes |
 | `keyword.density` | `PageKeywordDensity` | Keyword density in content (without a focus keyword) |
 | `keyword.density.focus` | `KeywordDensityKeyword` | Focus keyword density (with a focus keyword) |
@@ -118,6 +124,7 @@ default configuration:
 | `keyword.headings` | `PageKeywordHeaders` | Focus keyword in H1/H2 |
 | `resources.robots` | `FileRobots` | `robots.txt` (only with `--resources`) |
 | `resources.sitemap` | `FileSitemap` | `sitemap.xml` (only with `--resources`) |
+| `http.x_robots_tag` | `PageXRobotsTag` | X-Robots-Tag HTTP header |
 
 Keyword rules only run when a focus keyword is supplied; resource rules only
 when resource fetching is enabled.

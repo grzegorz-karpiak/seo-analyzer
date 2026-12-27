@@ -40,6 +40,18 @@ class Factor
     public const CONTENT_SIZE = self::CONTENT . '.' . self::SIZE;
     public const CONTENT_RATIO = self::CONTENT . '.' . self::RATIO;
 
+    public const DOCUMENT_URL = 'document.url';
+    public const EXTENSION_DATA = 'extension.data';
+    public const HTTP_HEADERS = 'http.headers';
+
+    public const CANONICAL = 'extension.canonical';
+    public const CANONICAL_ORIGIN = 'extension.canonicalOrigin';
+    public const ROBOTS = 'extension.robots';
+    public const LANGUAGE = 'extension.language';
+    public const LINKS_INTERNAL = 'extension.linksInternal';
+    public const LINKS_TEXT = 'extension.linksText';
+    public const X_ROBOTS_TAG = 'http.x_robots_tag';
+
     public const DENSITY = 'density';
     public const DENSITY_PAGE = self::DENSITY . '.' . self::PAGE;
     public const DENSITY_HEADERS = self::DENSITY . '.' . self::HEADERS;

@@ -71,4 +71,58 @@ final class ParserTest extends TestCase
             (string) json_encode($parser->getAltsWithSources())
         );
     }
+
+    public function testGetCanonicalPass(): void
+    {
+        $html = '<html><head><link rel="canonical" href="https://example.com/page" /></head><body></body></html>';
+        $parser = new Parser($html);
+        self::assertSame('https://example.com/page', $parser->getCanonical());
+    }
+
+    public function testGetCanonicalMissingReturnsNull(): void
+    {
+        $parser = new Parser('<html><head></head><body></body></html>');
+        self::assertNull($parser->getCanonical());
+    }
+
+    public function testGetRobotsDirectivesPass(): void
+    {
+        $html = '<html><head><meta name="robots" content="noindex, nofollow" /></head><body></body></html>';
+        $parser = new Parser($html);
+        self::assertSame(['noindex', 'nofollow'], $parser->getRobotsDirectives());
+    }
+
+    public function testGetRobotsDirectivesMissingReturnsEmpty(): void
+    {
+        $parser = new Parser('<html><head></head><body></body></html>');
+        self::assertSame([], $parser->getRobotsDirectives());
+    }
+
+    public function testGetLanguagePass(): void
+    {
+        $parser = new Parser('<html lang="pl-PL"><head></head><body></body></html>');
+        self::assertSame('pl-PL', $parser->getLanguage());
+    }
+
+    public function testGetLanguageMissingReturnsNull(): void
+    {
+        $parser = new Parser('<html><head></head><body></body></html>');
+        self::assertNull($parser->getLanguage());
+    }
+
+    public function testGetLinksPass(): void
+    {
+        $html = '<html><body><a href="/page1">One</a><a href="https://example.com/page2">Two</a></body></html>';
+        $parser = new Parser($html);
+        self::assertSame([
+            ['href' => '/page1', 'text' => 'One'],
+            ['href' => 'https://example.com/page2', 'text' => 'Two'],
+        ], $parser->getLinks());
+    }
+
+    public function testGetLinksMissingReturnsEmpty(): void
+    {
+        $parser = new Parser('<html><body></body></html>');
+        self::assertSame([], $parser->getLinks());
+    }
 }

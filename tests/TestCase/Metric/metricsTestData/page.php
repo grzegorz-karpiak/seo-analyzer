@@ -274,5 +274,226 @@ return  [
             'impact' => 0,
             'analysis' => 'Not applicable in HTML mode'
         ]
+    ],
+
+    [
+        'page.canonical',
+        ['canonical' => '', 'documentUrl' => 'https://example.com/page'],
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\CanonicalMetric',
+            'value' => ['canonical' => '', 'documentUrl' => 'https://example.com/page'],
+            'impact' => 2,
+            'analysis' => 'Missing canonical link'
+        ]
+    ],
+    [
+        'page.canonical',
+        ['canonical' => 'https://example.com/page', 'documentUrl' => 'https://example.com/page'],
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\CanonicalMetric',
+            'value' => ['canonical' => 'https://example.com/page', 'documentUrl' => 'https://example.com/page'],
+            'impact' => 0,
+            'analysis' => 'yes'
+        ]
+    ],
+    [
+        'page.canonical',
+        AbstractMetric::NOT_APPLICABLE,
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\CanonicalMetric',
+            'value' => AbstractMetric::NOT_APPLICABLE,
+            'impact' => 0,
+            'analysis' => 'Not applicable in HTML mode'
+        ]
+    ],
+    [
+        'page.canonicalorigin',
+        ['canonical' => 'https://other.com/page', 'documentUrl' => 'https://example.com/page'],
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\CanonicalOriginMetric',
+            'value' => ['canonical' => 'https://other.com/page', 'documentUrl' => 'https://example.com/page'],
+            'impact' => 5,
+            'analysis' => 'Canonical points to another origin'
+        ]
+    ],
+    [
+        'page.canonicalorigin',
+        ['canonical' => 'https://example.com/page', 'documentUrl' => 'https://example.com/page'],
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\CanonicalOriginMetric',
+            'value' => ['canonical' => 'https://example.com/page', 'documentUrl' => 'https://example.com/page'],
+            'impact' => 0,
+            'analysis' => 'yes'
+        ]
+    ],
+    [
+        'page.canonicalorigin',
+        AbstractMetric::NOT_APPLICABLE,
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\CanonicalOriginMetric',
+            'value' => AbstractMetric::NOT_APPLICABLE,
+            'impact' => 0,
+            'analysis' => 'Not applicable in HTML mode'
+        ]
+    ],
+    [
+        'page.robots',
+        ['noindex'],
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\RobotsMetric',
+            'value' => ['noindex'],
+            'impact' => 8,
+            'analysis' => 'Page is blocked from indexing (noindex)'
+        ]
+    ],
+    [
+        'page.robots',
+        [],
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\RobotsMetric',
+            'value' => [],
+            'impact' => 0,
+            'analysis' => 'yes'
+        ]
+    ],
+    [
+        'page.robots',
+        AbstractMetric::NOT_APPLICABLE,
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\RobotsMetric',
+            'value' => AbstractMetric::NOT_APPLICABLE,
+            'impact' => 0,
+            'analysis' => 'Not applicable in HTML mode'
+        ]
+    ],
+    [
+        'page.language',
+        '',
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\LanguageMetric',
+            'value' => '',
+            'impact' => 3,
+            'analysis' => 'Missing html lang attribute'
+        ]
+    ],
+    [
+        'page.language',
+        'not-a-valid-lang',
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\LanguageMetric',
+            'value' => 'not-a-valid-lang',
+            'impact' => 2,
+            'analysis' => 'Malformed html lang attribute'
+        ]
+    ],
+    [
+        'page.language',
+        'pl-PL',
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\LanguageMetric',
+            'value' => 'pl-PL',
+            'impact' => 0,
+            'analysis' => 'yes'
+        ]
+    ],
+    [
+        'page.language',
+        AbstractMetric::NOT_APPLICABLE,
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\LanguageMetric',
+            'value' => AbstractMetric::NOT_APPLICABLE,
+            'impact' => 0,
+            'analysis' => 'Not applicable in HTML mode'
+        ]
+    ],
+    [
+        'page.links.internal',
+        ['links' => [], 'documentUrl' => 'https://example.com/page'],
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\LinksInternalMetric',
+            'value' => ['links' => [], 'documentUrl' => 'https://example.com/page'],
+            'impact' => 3,
+            'analysis' => 'No internal links'
+        ]
+    ],
+    [
+        'page.links.internal',
+        ['links' => ['/about', 'https://example.com/contact'], 'documentUrl' => 'https://example.com/page'],
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\LinksInternalMetric',
+            'value' => ['links' => ['/about', 'https://example.com/contact'], 'documentUrl' => 'https://example.com/page'],
+            'impact' => 0,
+            'analysis' => 'yes'
+        ]
+    ],
+    [
+        'page.links.internal',
+        AbstractMetric::NOT_APPLICABLE,
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\LinksInternalMetric',
+            'value' => AbstractMetric::NOT_APPLICABLE,
+            'impact' => 0,
+            'analysis' => 'Not applicable in HTML mode'
+        ]
+    ],
+    [
+        'page.links.text',
+        [['href' => '/page', 'text' => ''], ['href' => '#', 'text' => 'click']],
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\LinksTextMetric',
+            'value' => [['href' => '/page', 'text' => ''], ['href' => '#', 'text' => 'click']],
+            'impact' => 2,
+            'analysis' => 'Link without anchor text; Placeholder href'
+        ]
+    ],
+    [
+        'page.links.text',
+        [['href' => '/page', 'text' => 'click here']],
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\LinksTextMetric',
+            'value' => [['href' => '/page', 'text' => 'click here']],
+            'impact' => 0,
+            'analysis' => 'yes'
+        ]
+    ],
+    [
+        'page.links.text',
+        AbstractMetric::NOT_APPLICABLE,
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\LinksTextMetric',
+            'value' => AbstractMetric::NOT_APPLICABLE,
+            'impact' => 0,
+            'analysis' => 'Not applicable in HTML mode'
+        ]
+    ],
+    [
+        'page.x_robots_tag',
+        ['X-Robots-Tag' => ['noindex']],
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\XRobotsTagMetric',
+            'value' => ['X-Robots-Tag' => ['noindex']],
+            'impact' => 8,
+            'analysis' => 'X-Robots-Tag directives found: noindex'
+        ]
+    ],
+    [
+        'page.x_robots_tag',
+        ['Content-Type' => ['text/html']],
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\XRobotsTagMetric',
+            'value' => ['Content-Type' => ['text/html']],
+            'impact' => 0,
+            'analysis' => 'yes'
+        ]
+    ],
+    [
+        'page.x_robots_tag',
+        AbstractMetric::NOT_APPLICABLE,
+        [
+            'class' => '\SeoAnalyzer\Metric\Page\XRobotsTagMetric',
+            'value' => AbstractMetric::NOT_APPLICABLE,
+            'impact' => 0,
+            'analysis' => 'Not applicable in HTML mode'
+        ]
     ]
 ];

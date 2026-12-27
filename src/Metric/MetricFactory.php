@@ -6,9 +6,11 @@ namespace SeoAnalyzer\Metric;
 
 use InvalidArgumentException;
 use ReflectionException;
-use SeoAnalyzer\Metric\File\RobotsMetric;
+use SeoAnalyzer\Metric\File\RobotsMetric as FileRobotsMetric;
 use SeoAnalyzer\Metric\File\SitemapMetric;
 use SeoAnalyzer\Metric\Page\AltsMetric;
+use SeoAnalyzer\Metric\Page\CanonicalMetric;
+use SeoAnalyzer\Metric\Page\CanonicalOriginMetric;
 use SeoAnalyzer\Metric\Page\Content\RatioMetric;
 use SeoAnalyzer\Metric\Page\Content\SizeMetric;
 use SeoAnalyzer\Metric\Page\HeadersKeywordDensityMetric;
@@ -16,11 +18,16 @@ use SeoAnalyzer\Metric\Page\HeadersMetric;
 use SeoAnalyzer\Metric\Page\Keyword\HeadersMetric as KeywordHeadersMetric;
 use SeoAnalyzer\Metric\Page\KeywordDensityMetric;
 use SeoAnalyzer\Metric\Page\KeywordMetric;
+use SeoAnalyzer\Metric\Page\LanguageMetric;
+use SeoAnalyzer\Metric\Page\LinksInternalMetric;
+use SeoAnalyzer\Metric\Page\LinksTextMetric;
 use SeoAnalyzer\Metric\Page\LoadTimeMetric;
 use SeoAnalyzer\Metric\Page\MetaMetric;
 use SeoAnalyzer\Metric\Page\RedirectMetric;
+use SeoAnalyzer\Metric\Page\RobotsMetric;
 use SeoAnalyzer\Metric\Page\SSLMetric;
 use SeoAnalyzer\Metric\Page\Url\LengthMetric;
+use SeoAnalyzer\Metric\Page\XRobotsTagMetric;
 
 class MetricFactory
 {
@@ -30,7 +37,7 @@ class MetricFactory
      * @var array<string, class-string<AbstractMetric>>
      */
     private const METRICS = [
-        'file.robots' => RobotsMetric::class,
+        'file.robots' => FileRobotsMetric::class,
         'file.sitemap' => SitemapMetric::class,
         'page.alts' => AltsMetric::class,
         'page.content.ratio' => RatioMetric::class,
@@ -43,8 +50,15 @@ class MetricFactory
         'page.loadtime' => LoadTimeMetric::class,
         'page.meta' => MetaMetric::class,
         'page.redirect' => RedirectMetric::class,
+        'page.robots' => RobotsMetric::class,
         'page.ssl' => SSLMetric::class,
         'page.url.length' => LengthMetric::class,
+        'page.canonical' => CanonicalMetric::class,
+        'page.canonicalorigin' => CanonicalOriginMetric::class,
+        'page.language' => LanguageMetric::class,
+        'page.links.internal' => LinksInternalMetric::class,
+        'page.links.text' => LinksTextMetric::class,
+        'page.x_robots_tag' => XRobotsTagMetric::class,
     ];
 
     /**

@@ -122,9 +122,15 @@ IDs (D-017). The catalog is `specification/rules.json`.
 | `PageUrlLength` | `url.length` |
 | `PageLoadTime` | `page.load_time` |
 | `PageMeta` | `meta.tags` |
+| `PageCanonical` | `meta.canonical` |
+| `PageCanonicalOrigin` | `meta.canonical.cross_origin` |
+| `PageRobots` | `meta.robots` |
 | `PageHeaders` | `structure.headings` |
+| `PageLanguage` | `structure.language` |
 | `PageContentSize` | `content.size` |
 | `PageContentRatio` | `content.ratio` |
+| `PageLinksInternal` | `links.internal` |
+| `PageLinksText` | `links.text` |
 | `PageAlts` | `images.alt` |
 | `PageKeywordDensity` | `keyword.density` |
 | `KeywordDensityKeyword` | `keyword.density.focus` |
@@ -134,6 +140,7 @@ IDs (D-017). The catalog is `specification/rules.json`.
 | `KeywordTitle` | `keyword.title` |
 | `KeywordDescription` | `keyword.description` |
 | `PageKeywordHeaders` | `keyword.headings` |
+| `PageXRobotsTag` | `http.x_robots_tag` |
 | `FileRobots` | `resources.robots` |
 | `FileSitemap` | `resources.sitemap` |
 
@@ -199,9 +206,9 @@ or be localized. The full list is in [README.md](README.md#error-codes).
 ## Behaviour changes
 
 - In HTML mode (analyzing a string or a file), the transport-dependent metrics
-  `PageSSL`, `PageRedirect`, `PageUrlLength` and `PageLoadTime` report a neutral
-  "not applicable in HTML mode" result with zero impact instead of guessing
-  from missing HTTP metadata.
+  `PageSSL`, `PageRedirect`, `PageUrlLength`, `PageLoadTime` and `PageXRobotsTag`
+  report a neutral "not applicable in HTML mode" result with zero impact instead
+  of guessing from missing HTTP metadata.
 - Metrics are rebuilt for every analysis: reusing one `Analyzer` for another
   page no longer returns the previous page's results.
 - Empty HTML input is analyzed as an empty page instead of throwing.

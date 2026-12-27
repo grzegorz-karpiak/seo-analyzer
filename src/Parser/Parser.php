@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace SeoAnalyzer\Parser;
 
-class Parser extends AbstractParser
+class Parser extends AbstractParser implements ParserExtensionInterface
 {
     /**
      * @inheritDoc
@@ -69,5 +69,71 @@ class Parser extends AbstractParser
         }
         $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         return preg_replace('!\s+!', ' ', $text) ?? '';
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getCanonical(): ?string
+    {
+        $canonical = $this->dom->getElementsByTagName('link');
+        foreach ($canonical as $link) {
+            if (strtolower($link->getAttribute('rel')) === 'canonical') {
+                $href = trim($link->getAttribute('href'));
+                return $href !== '' ? $href : null;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getRobotsDirectives(): array
+    {
+        $directives = [];
+        foreach ($this->getDomElements('meta') as $item) {
+            $name = strtolower($item->getAttribute('name'));
+            if ($name !== 'robots') {
+                continue;
+            }
+            $content = strtolower($item->getAttribute('content'));
+            foreach (explode(',', $content) as $token) {
+                $token = trim($token);
+                if ($token !== '' && !in_array($token, $directives, true)) {
+                    $directives[] = $token;
+                }
+            }
+        }
+        return $directives;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getLanguage(): ?string
+    {
+        $root = $this->dom->documentElement;
+        if ($root === null) {
+            return null;
+        }
+        $lang = $root->getAttribute('lang');
+        return $lang !== '' ? $lang : null;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getLinks(): array
+    {
+        $links = [];
+        foreach ($this->getDomElements('a') as $anchor) {
+            $href = trim($anchor->getAttribute('href'));
+            $text = trim($anchor->nodeValue ?? '');
+            if (!in_array(['href' => $href, 'text' => $text], $links, true)) {
+                $links[] = ['href' => $href, 'text' => $text];
+            }
+        }
+        return $links;
     }
 }

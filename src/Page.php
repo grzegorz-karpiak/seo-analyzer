@@ -13,6 +13,7 @@ use SeoAnalyzer\Metric\AbstractMetric;
 use SeoAnalyzer\Metric\KeywordBasedMetricInterface;
 use SeoAnalyzer\Metric\RuleRegistry;
 use SeoAnalyzer\Parser\Parser;
+use SeoAnalyzer\Parser\ParserExtensionInterface;
 use SeoAnalyzer\Parser\ParserInterface;
 
 class Page
@@ -27,7 +28,7 @@ class Page
     /**
      * Factors that only exist when the page was fetched over HTTP.
      */
-    private const TRANSPORT_FACTORS = [Factor::SSL, Factor::REDIRECT, Factor::URL_LENGTH, Factor::LOAD_TIME];
+    private const TRANSPORT_FACTORS = [Factor::SSL, Factor::REDIRECT, Factor::URL_LENGTH, Factor::LOAD_TIME, Factor::HTTP_HEADERS];
 
     /**
      * @var string|null URL of web page
@@ -263,6 +264,7 @@ class Page
             Factor::TEXT => $this->parser->getText(),
             Factor::ALTS => $this->parser->getAlts()
         ]);
+        $this->setUpExtensionData();
         $this->parsed = true;
     }
 
@@ -327,6 +329,45 @@ class Page
                 self::STOP_WORDS => $this->stopWords
             ]
         ]);
+    }
+
+    /**
+     * Sets up extension data factors from the parser when it implements
+     * ParserExtensionInterface; otherwise marks them as not applicable.
+     */
+    private function setUpExtensionData(): void
+    {
+        $supportsExtensions = $this->parser instanceof ParserExtensionInterface;
+        if ($supportsExtensions) {
+            $canonical = $this->parser->getCanonical();
+            $documentUrl = $this->getFactor(Factor::DOCUMENT_URL);
+            $documentUrl = is_string($documentUrl) ? $documentUrl : null;
+            $this->setFactor(Factor::CANONICAL, $canonical);
+            $this->setFactor(Factor::CANONICAL_ORIGIN, [
+                'canonical' => $canonical,
+                'documentUrl' => $documentUrl,
+            ]);
+            $this->setFactor(Factor::ROBOTS, $this->parser->getRobotsDirectives());
+            $this->setFactor(Factor::LANGUAGE, $this->parser->getLanguage());
+            $links = $this->parser->getLinks();
+            $hrefs = array_map(fn (array $link): string => $link['href'], $links);
+            $this->setFactor(Factor::LINKS_INTERNAL, [
+                'links' => $hrefs,
+                'documentUrl' => $documentUrl,
+            ]);
+            $this->setFactor(Factor::LINKS_TEXT, $links);
+        } else {
+            foreach ([
+                Factor::CANONICAL,
+                Factor::CANONICAL_ORIGIN,
+                Factor::ROBOTS,
+                Factor::LANGUAGE,
+                Factor::LINKS_INTERNAL,
+                Factor::LINKS_TEXT,
+            ] as $factor) {
+                $this->setFactor($factor, AbstractMetric::NOT_APPLICABLE);
+            }
+        }
     }
 
     /**
