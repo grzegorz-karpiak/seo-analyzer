@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-28
+
 ### Added
 
 - Rule coverage expansion (Stage 5): `meta.canonical`, `meta.canonical.cross_origin`,
