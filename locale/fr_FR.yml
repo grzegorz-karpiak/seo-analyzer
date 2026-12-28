@@ -1,0 +1,91 @@
+yes: oui
+no: non
+Does the site use an encrypted connection?: Le site utilise-t-il une connexion HTTPS ?
+You should use encrypted connection, as this could have strong impact on SEO: Vous devez utiliser une connexion HTTPS, car cela pourrait avoir un fort impact sur le référencement
+Does the site use proper robots.txt file?: Le site utilise-t-il un fichier "robots.txt"?
+Robots.txt file blocks some parts of your site from indexing by search engines. Blocking content can have a big negative impact on SEO: Le fichier robots.txt bloque certaines parties de votre site de l'indexation par les moteurs de recherche. Le blocage de contenu peut avoir un impact négatif important sur le référencement
+Does the site use a site map file "sitemap.xml"?: Le site utilise-t-il un fichier "sitemap.xml"?
+You should consider adding a sitemap.xml file, as this could help with indexing: Vous devriez envisager d'ajouter un fichier sitemap.xml, car cela pourrait aider à l'indexation
+Time used to load the page [sec.]: Temps utilisé pour charger la page [sec.]
+The site takes very long to load. You should definitely consider rebuilding the page and/or change the hosting provider: Cette page met beaucoup de temps à se charger. Vous devriez certainement envisager de reconstruire la page et/ou de changer d'hébergeur
+You should optimise your site for faster loading, as this could have strong impact on SEO: Vous devriez optimiser votre site pour un chargement plus rapide, car cela pourrait avoir un fort impact sur le référencement
+The site loads very fast: Le site se charge très rapidement
+The size of the page: La taille de la page
+The site is very big. You should consider rebuilding the page to optimise its size: La page est très volumineuse. Vous devriez envisager de reconstruire la page pour optimiser sa taille
+You should consider some optimisation of the page to decrease its size: Vous devriez envisager d'optimiser la page pour réduire sa taille
+The size of your page is ok: La taille de votre page est correcte
+The size of the page URL: La longueur de l'URL de la page
+The site URL is very long. You should consider using some shorter URL: L'URL du site est très longue. Vous devriez envisager d'utiliser une URL plus courte
+You should consider using some shorter URL: Envisagez de raccourcir l'adresse
+The size of URL is ok: La longueur de l'URL est correcte
+The ratio of page content to page code [%]: Le ratio entre le contenu de la page et le code de la page [%]
+Content to code ratio is too low. Consider adding more text to your page or remove some unnecessary html code: Le ratio contenu/code est trop faible. Envisagez d'ajouter plus de texte à votre page ou de supprimer le code html inutile
+Consider adding more text to your page or remove unnecessary html code. Good content have crucial impact on SEO: Vous devriez essayer d'augmenter la quantité de texte sur votre page et/ou de supprimer le code html inutile
+Page has good content to code ratio: La page a un bon ratio contenu/code
+Keyword density in page content: Densité des mots-clés dans le contenu de la page
+There are some overused keywords on site. You should consider limiting the use of overused phrases: Il y a des mots-clés surutilisés sur le site. Vous devriez envisager de limiter leur utilisation
+The keywords density on the site looks good: La densité des mots-clés sur le site semble bonne
+Keyword density: Densité des mots-clés
+Alternate texts for images: Textes alternatifs pour les images
+There is nothing to do here as there is no images on the site.: Il n'y a rien à faire ici car il n'y a pas d'images sur cette page.
+There is a lot of images without alternate texts on your site. Every image should be described with alt attribute: Il y a beaucoup d'images sans textes alternatifs sur votre site. Chaque image doit être décrite avec l'attribut alt.
+You should optimise your site adding missing alt descriptions to images, as this could have strong impact on SEO: Vous devriez optimiser votre site en ajoutant les descriptions alt manquantes aux images, cela pourrait avoir un fort impact sur le référencement
+Good! All images on site have alternate descriptions: Excellent! Toutes les images de ce site ont des descriptions alternatives
+Keyword density in page headers: Densité des mots-clés dans les en-têtes de page
+There are some overused keywords in headers. You should consider limiting the use of those phrases: Il y a des mots-clés surutilisés dans les en-têtes. Vous devriez limiter l'utilisation de ces expressions
+The keywords density in headers looks good: La densité des mots-clés dans les en-têtes semble bonne
+Html headers metric: Métrique des en-têtes HTML
+Looks the site has no headers at all. You should rebuild your page structure as html headers have strong impact on SEO: Il semble que le site ne contienne aucun en-tête. Vous devriez reconstruire la structure de votre page car les en-têtes html ont un fort impact sur le référencement
+There is no H1 header on the site. You should rebuild your page to use main headers as this has strong impact on SEO: Il n'y a pas d'en-tête H1 sur le site. Vous devriez reconstruire votre page pour utiliser des en-têtes principaux car cela a un fort impact sur le référencement
+There are multiple H1 headers on the site. You should use only one main header on the site: Il y a plusieurs en-têtes H1 sur le site. Vous ne devriez utiliser qu'un seul en-tête principal
+The H1 header is too long. You should consider changing it to something shorter including your main keyword: L'en-tête H1 est trop long. Vous devriez envisager de le modifier pour quelque chose de plus court incluant votre mot-clé principal
+There are no H2 headers on the site. You should consider rebuild your page to use proper headers structure: Il n'y a pas d'en-têtes H2 sur le site. Vous devriez envisager de reconstruire votre page pour utiliser une structure d'en-têtes appropriée car la structure et le contenu des en-têtes html ont un fort impact sur le référencement
+There are a lot of H2 headers on the site. You should limit number of H2 headers: Il y a beaucoup d'en-têtes H2 sur le site. Vous devriez limiter leur nombre
+There are no H3 header on the site. Using proper headers structure can improve the SEO: Il n'y a pas d'en-têtes H3 sur le site. L'utilisation d'une structure d'en-têtes appropriée peut améliorer le référencement
+The headers structure on the site looks very good: La structure des en-têtes sur le site semble très bonne
+Good! The key phrase is present in most popular keywords on the site: Excellent! La phrase clé est présente parmi les mots-clés les plus populaires du site
+You should consider adding your keyword to the site content: Vous devriez envisager d'ajouter votre mot-clé au contenu du site
+Does the headers contain a key phrase?: Les en-têtes contiennent-ils une phrase clé ?
+The main H1 header does not contain the keyword phrase. Adding it could strongly improve SEO: L'en-tête H1 principal ne contient pas la phrase clé. L'ajouter pourrait fortement améliorer le référencement
+Good! The site headers contain the keyword phrase: Excellent! Les en-têtes du site contiennent le mot-clé
+The site H2 headers does not contain the keyword phrase. Adding it could strongly improve SEO: Les en-têtes H2 du site ne contiennent pas le mot-clé. L'ajouter pourrait fortement améliorer le référencement
+Does the page contain a key phrase?: La page contient-elle une phrase clé ?
+Does it contain a key phrase?: Contient-il une phrase clé ?
+Can not find the keyword phrase. Adding it could improve SEO: Impossible de trouver la phrase clé. L'ajouter pourrait améliorer le référencement
+Good! Found the keyword phrase: Excellent! Phrase clé trouvée
+Html meta tags information: Information contenue dans les balises méta
+Missing page title and description meta tags. You should add the title meta tag at least: Les balises méta "title" et "description" de la page manquent. Vous devriez au moins ajouter la balise "title"
+The page title length should be between 10 and 60 characters. Title should also include your main keyword: La longueur du titre de la page doit être comprise entre 10 et 60 caractères. Le titre devrait également inclure votre mot-clé principal
+Missing page meta description tag. We strongly recommend to add it. It should be between 30 and 120 characters and should include your main keyword: La balise méta "description" de la page manque. Nous vous recommandons vivement d'ajouter cette balise. Elle doit comprendre entre 30 et 120 caractères et inclure votre mot-clé principal
+The page meta description length should be between 30 and 120 characters. Description should also include your main keyword: La longueur de la balise méta "description" doit être comprise entre 30 et 120 caractères. La description doit également inclure votre mot-clé principal
+The site meta tags look good: Les balises méta du site semblent bonnes
+The key phrase is overused on the site. Try to reduce its occurrence: La phrase clé est surutilisée sur le site. Essayez de réduire son apparition
+Does the main URL redirect to another one?: L'URL principale redirige-t-elle vers une autre ?
+You should avoid redirects, as this could have impact on SEO: Vous devriez éviter les redirections, car cela pourrait avoir un impact sur le référencement
+Looks that your site content is empty: Il semble que le contenu de votre site soit vide
+Can not read your page content: Impossible de lire le contenu de votre page
+The page load time could not be measured: Le temps de chargement de la page n'a pas pu être mesuré
+Not applicable in HTML mode: Non applicable en mode HTML
+Checks the canonical link for presence, validity and self-reference.: Vérifie la présence, la validité et l'auto-référence du lien canonique.
+Missing canonical link: Lien canonique manquant
+Invalid canonical URL: URL canonique invalide
+Canonical URL does not match the document URL: L'URL canonique ne correspond pas à l'URL du document
+Checks whether the canonical link points to another origin.: Vérifie si le lien canonique pointe vers une autre origine.
+Canonical points to another origin: Le canonique pointe vers une autre origine
+Checks meta robots directives for indexing and linking restrictions.: Vérifie les directives méta robots pour les restrictions d'indexation et de liens.
+Page is blocked from indexing (noindex): La page est bloquée de l'indexation (noindex)
+Links are not followed (nofollow): Les liens ne sont pas suivis (nofollow)
+Directive noarchive may affect indexing: La directive noarchive peut affecter l'indexation
+Directive nosnippet may affect indexing: La directive nosnippet peut affecter l'indexation
+Unknown robots directive: Directive robots inconnue
+Checks the document language declaration (html lang attribute).: Vérifie la déclaration de langue du document (attribut html lang).
+Missing html lang attribute: Attribut html lang manquant
+Malformed html lang attribute: Attribut html lang mal formé
+Checks for the presence of internal links on the page.: Vérifie la présence de liens internes sur la page.
+No internal links: Aucun lien interne
+Checks anchor link text quality and placeholder hrefs.: Vérifie la qualité du texte d'ancre des liens et les href de remplacement.
+Link without anchor text: Lien sans texte d'ancre
+Placeholder href: Href de remplacement
+Link without anchor text; Placeholder href: Lien sans texte d'ancre; Href de remplacement
+Checks the X-Robots-Tag HTTP header for indexing restrictions.: Vérifie l'en-tête HTTP X-Robots-Tag pour les restrictions d'indexation.
+'X-Robots-Tag directives found: noindex': 'Directives X-Robots-Tag trouvées: noindex'

@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `meta.robots`, `structure.language`, `links.internal`, `links.text` and
   `http.x_robots_tag` rules with `ParserExtensionInterface` implemented by
   `Parser`, extension factors wired through `Page`, and `pl_PL` translations.
+- French locale (`fr_FR`): `locale/fr_FR.yml` with translations for all message
+  IDs and `locale/fr_FR_stop_words.yml` with French stop words.
 
 ### Changed
 
