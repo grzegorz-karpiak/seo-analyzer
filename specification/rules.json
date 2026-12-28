@@ -53,6 +53,36 @@
       "limitations": "Presence and length of the title and description only; no keyword, uniqueness or Open Graph checks."
     },
     {
+      "id": "meta.canonical",
+      "metric": "page.canonical",
+      "legacyIds": ["PageCanonical"],
+      "category": "metadata",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed", "not_applicable"],
+      "evidence": ["value", "impact"],
+      "limitations": "Presence, validity and self-reference of the canonical link only; cross-origin canonicals are reported by meta.canonical.cross_origin."
+    },
+    {
+      "id": "meta.canonical.cross_origin",
+      "metric": "page.canonicalorigin",
+      "legacyIds": ["PageCanonicalOrigin"],
+      "category": "metadata",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed", "not_applicable"],
+      "evidence": ["value", "impact"],
+      "limitations": "Compares hosts only; does not fetch or validate the canonical target."
+    },
+    {
+      "id": "meta.robots",
+      "metric": "page.robots",
+      "legacyIds": ["PageRobots"],
+      "category": "metadata",
+      "severities": ["warning", "error"],
+      "statuses": ["passed", "failed", "not_applicable"],
+      "evidence": ["value", "impact"],
+      "limitations": "Reads meta robots directives only; HTTP X-Robots-Tag is a separate rule."
+    },
+    {
       "id": "structure.headings",
       "metric": "page.headers",
       "legacyIds": ["PageHeaders"],
@@ -61,6 +91,16 @@
       "statuses": ["passed", "failed"],
       "evidence": ["value", "impact"],
       "limitations": "Counts H1-H3 only; heading order and hierarchy are not checked."
+    },
+    {
+      "id": "structure.language",
+      "metric": "page.language",
+      "legacyIds": ["PageLanguage"],
+      "category": "structure",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed", "not_applicable"],
+      "evidence": ["value", "impact"],
+      "limitations": "Pragmatic BCP-47 regex validation; no language registry lookup."
     },
     {
       "id": "content.size",
@@ -81,6 +121,26 @@
       "statuses": ["passed", "failed"],
       "evidence": ["value", "impact"],
       "limitations": "Text to markup ratio is a heuristic, not a ranking factor."
+    },
+    {
+      "id": "links.internal",
+      "metric": "page.links.internal",
+      "legacyIds": ["PageLinksInternal"],
+      "category": "links",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed", "not_applicable"],
+      "evidence": ["value", "impact"],
+      "limitations": "Static link inspection only; link targets are not fetched. Not applicable without a document URL."
+    },
+    {
+      "id": "links.text",
+      "metric": "page.links.text",
+      "legacyIds": ["PageLinksText"],
+      "category": "links",
+      "severities": ["warning"],
+      "statuses": ["passed", "failed", "not_applicable"],
+      "evidence": ["value", "impact"],
+      "limitations": "Static anchor text and href inspection only; link targets are not fetched."
     },
     {
       "id": "images.alt",
@@ -191,6 +251,16 @@
       "statuses": ["passed", "failed"],
       "evidence": ["value", "impact"],
       "limitations": "Only checks that the file has content; XML and sitemap-index validity are not checked."
+    },
+    {
+      "id": "http.x_robots_tag",
+      "metric": "page.x_robots_tag",
+      "legacyIds": ["PageXRobotsTag"],
+      "category": "transport",
+      "severities": ["warning", "error"],
+      "statuses": ["passed", "failed", "not_applicable"],
+      "evidence": ["value", "impact"],
+      "limitations": "Reads the X-Robots-Tag HTTP header only; not applicable in HTML mode."
     }
   ]
 }

@@ -7,9 +7,9 @@
     },
     "response": null,
     "summary": {
-        "rulesTotal": 9,
-        "passed": 4,
-        "failed": 1,
+        "rulesTotal": 16,
+        "passed": 10,
+        "failed": 2,
         "skipped": 0,
         "notApplicable": 4,
         "errors": 0
@@ -50,6 +50,34 @@
         {
             "ruleId": "page.load_time",
             "status": "not_applicable"
+        },
+        {
+            "ruleId": "meta.canonical",
+            "status": "failed"
+        },
+        {
+            "ruleId": "meta.canonical.cross_origin",
+            "status": "passed"
+        },
+        {
+            "ruleId": "meta.robots",
+            "status": "passed"
+        },
+        {
+            "ruleId": "structure.language",
+            "status": "passed"
+        },
+        {
+            "ruleId": "links.internal",
+            "status": "passed"
+        },
+        {
+            "ruleId": "links.text",
+            "status": "passed"
+        },
+        {
+            "ruleId": "http.x_robots_tag",
+            "status": "passed"
         }
     ],
     "findings": [
@@ -65,6 +93,17 @@
                     "title": "Hi"
                 },
                 "impact": 5
+            }
+        },
+        {
+            "ruleId": "meta.canonical",
+            "code": "META_CANONICAL",
+            "severity": "warning",
+            "message": "Missing canonical link",
+            "recommendation": "Checks the canonical link for presence, validity and self-reference.",
+            "evidence": {
+                "value": null,
+                "impact": 2
             }
         }
     ]

@@ -154,6 +154,9 @@ final class HttpIntegrationTest extends TestCase
     public function testPageFetchesAndParsesHtml(): void
     {
         $page = new Page($this->url('/ok'), null, $this->client());
+
+        self::assertNull($page->content);
+
         $page->parse();
 
         self::assertSame('Local test page', $page->getFactor(Factor::META_TITLE));

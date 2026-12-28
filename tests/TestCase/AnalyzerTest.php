@@ -13,6 +13,7 @@ use SeoAnalyzer\HttpClient\FetcherInterface;
 use SeoAnalyzer\HttpClient\FetchResponse;
 use SeoAnalyzer\Metric\RuleRegistry;
 use SeoAnalyzer\Report;
+use SeoAnalyzer\RuleResult;
 use SeoAnalyzer\RuleStatus;
 use Tests\TestCase;
 use Tests\TestCase\Metric\Mock\ThrowingTestMetric;
@@ -348,6 +349,42 @@ final class AnalyzerTest extends TestCase
         $report = (new Analyzer($fetcher))->analyzeUrl('https://www.example.org');
 
         self::assertSame('url', $report->target['source']);
+    }
+
+    public function testAnalyzeUrlTakesSslFromTheFinalUrlScheme(): void
+    {
+        $insecure = $this->analyzerForFinalUrl('http://www.example.org');
+        $sslRule = $this->rule($insecure->analyzeUrl('http://www.example.org'), 'http.ssl');
+        self::assertSame(RuleStatus::FAILED, $sslRule->status);
+
+        $secure = $this->analyzerForFinalUrl('https://www.example.org');
+        $sslRule = $this->rule($secure->analyzeUrl('http://www.example.org'), 'http.ssl');
+        self::assertSame(RuleStatus::PASSED, $sslRule->status);
+    }
+
+    private function analyzerForFinalUrl(string $finalUrl): Analyzer
+    {
+        $fetcher = self::createStub(FetcherInterface::class);
+        $fetcher->method('fetch')->willReturn(new FetchResponse(
+            finalUrl: $finalUrl,
+            statusCode: 200,
+            headers: ['Content-Type' => ['text/html']],
+            body: '<html lang="en"><head><title>Example page title</title></head><body><h1>Hi</h1></body></html>',
+            redirectChain: [],
+            loadTime: 0.01,
+        ));
+
+        return new Analyzer($fetcher);
+    }
+
+    private function rule(Report $report, string $ruleId): RuleResult
+    {
+        foreach ($report->rules as $rule) {
+            if ($rule->ruleId === $ruleId) {
+                return $rule;
+            }
+        }
+        self::fail(sprintf('Rule "%s" not found.', $ruleId));
     }
 
     /**

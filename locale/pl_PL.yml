@@ -66,3 +66,26 @@ Looks that your site content is empty: Wygląda na to, że witryna nie ma żadne
 Can not read your page content: Nie udało się przeczytać zawartości strony
 The page load time could not be measured: Nie udało się zmierzyć czasu ładowania strony
 Not applicable in HTML mode: Nie dotyczy trybu HTML
+Checks the canonical link for presence, validity and self-reference.: Sprawdza obecność, poprawność i samoodniesienie linku kanonicznego.
+Missing canonical link: Brakuje linku kanonicznego
+Invalid canonical URL: Niepoprawny URL kanoniczny
+Canonical URL does not match the document URL: URL kanoniczny nie pasuje do adresu dokumentu
+Checks whether the canonical link points to another origin.: Sprawdza, czy link kanoniczny prowadzi do innego źródła.
+Canonical points to another origin: Kanoniczny prowadzi do innego źródła
+Checks meta robots directives for indexing and linking restrictions.: Sprawdza dyrektywy meta robots w zakresie indeksowania i linkowania.
+Page is blocked from indexing (noindex): Strona jest zablokowana przed indeksowaniem (noindex)
+Links are not followed (nofollow): Linki nie są obserwowane (nofollow)
+Directive noarchive may affect indexing: Dyrektywa noarchive może wpłynąć na indeksowanie
+Directive nosnippet may affect indexing: Dyrektywa nosnippet może wpłynąć na indeksowanie
+Unknown robots directive: Nieznana dyrektywa robota
+Checks the document language declaration (html lang attribute).: Sprawdza deklarację języka dokumentu (atrybut html lang).
+Missing html lang attribute: Brakuje atrybutu html lang
+Malformed html lang attribute: Niepoprawny atrybut html lang
+Checks for the presence of internal links on the page.: Sprawdza obecność linków wewnętrznych na stronie.
+No internal links: Brak linków wewnętrznych
+Checks anchor link text quality and placeholder hrefs.: Sprawdza jakość tekstu kotwicy i href zastępcze.
+Link without anchor text: Link bez tekstu kotwicy
+Placeholder href: Zastępczy href
+Link without anchor text; Placeholder href: Link bez tekstu kotwicy; Zastępczy href
+Checks the X-Robots-Tag HTTP header for indexing restrictions.: Sprawdza nagłówek HTTP X-Robots-Tag w zakresie ograniczeń indeksowania.
+'X-Robots-Tag directives found: noindex': 'Znaleziono dyrektywy X-Robots-Tag: noindex'

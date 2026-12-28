@@ -7,13 +7,13 @@ namespace SeoAnalyzer;
 use InvalidArgumentException;
 use SeoAnalyzer\HttpClient\Client;
 use SeoAnalyzer\HttpClient\Exception\ErrorCode;
-use SeoAnalyzer\HttpClient\Exception\HttpException;
 use SeoAnalyzer\HttpClient\Exception\InputException;
 use SeoAnalyzer\HttpClient\FetcherInterface;
 use SeoAnalyzer\Metric\AbstractMetric;
 use SeoAnalyzer\Metric\KeywordBasedMetricInterface;
 use SeoAnalyzer\Metric\RuleRegistry;
 use SeoAnalyzer\Parser\Parser;
+use SeoAnalyzer\Parser\ParserExtensionInterface;
 use SeoAnalyzer\Parser\ParserInterface;
 
 class Page
@@ -28,7 +28,7 @@ class Page
     /**
      * Factors that only exist when the page was fetched over HTTP.
      */
-    private const TRANSPORT_FACTORS = [Factor::SSL, Factor::REDIRECT, Factor::URL_LENGTH, Factor::LOAD_TIME];
+    private const TRANSPORT_FACTORS = [Factor::SSL, Factor::REDIRECT, Factor::URL_LENGTH, Factor::LOAD_TIME, Factor::HTTP_HEADERS];
 
     /**
      * @var string|null URL of web page
@@ -97,8 +97,9 @@ class Page
         }
         $this->setConfig($config ?? []);
         if ($url !== null && $url !== '') {
+            // Validation and URL-only factors stay eager; the document is
+            // fetched lazily by getContent()/parse() (D-018 option A).
             $this->url = $this->setUpUrl($url);
-            $this->getContent();
         }
     }
 
@@ -204,9 +205,6 @@ class Page
         $this->setFactor(Factor::LOAD_TIME, $pageLoadFactors['time']);
         $this->content = $pageLoadFactors['content'];
         $this->setFactor(Factor::REDIRECT, $pageLoadFactors['redirect']);
-        if ($this->getFactor(Factor::SSL) !== true && $this->getSSLResponseCode() === 200) {
-            $this->setFactor(Factor::SSL, true);
-        }
     }
 
     /**
@@ -246,29 +244,6 @@ class Page
     }
 
     /**
-     * Returns https response code.
-     *
-     * @param int $ttl Cache ttl in seconds.
-     * @return int|false Http code or false on failure.
-     */
-    protected function getSSLResponseCode(int $ttl = 300): int|false
-    {
-        if ($this->url === null || $this->url === '') {
-            return false;
-        }
-        $httpsUrl = preg_replace('/^http:/i', 'https:', $this->url) ?? $this->url;
-        $cache = new Cache();
-        $responseCode = $cache->remember('https_response_code_' . sha1($httpsUrl), function () use ($httpsUrl): int|false {
-            try {
-                return $this->fetcher->fetch($httpsUrl)->statusCode;
-            } catch (HttpException) {
-                return false;
-            }
-        }, $ttl);
-        return is_int($responseCode) ? $responseCode : false;
-    }
-
-    /**
      * Parses page's html content setting up related factors.
      */
     public function parse(): void
@@ -289,6 +264,7 @@ class Page
             Factor::TEXT => $this->parser->getText(),
             Factor::ALTS => $this->parser->getAlts()
         ]);
+        $this->setUpExtensionData();
         $this->parsed = true;
     }
 
@@ -353,6 +329,45 @@ class Page
                 self::STOP_WORDS => $this->stopWords
             ]
         ]);
+    }
+
+    /**
+     * Sets up extension data factors from the parser when it implements
+     * ParserExtensionInterface; otherwise marks them as not applicable.
+     */
+    private function setUpExtensionData(): void
+    {
+        $supportsExtensions = $this->parser instanceof ParserExtensionInterface;
+        if ($supportsExtensions) {
+            $canonical = $this->parser->getCanonical();
+            $documentUrl = $this->getFactor(Factor::DOCUMENT_URL);
+            $documentUrl = is_string($documentUrl) ? $documentUrl : null;
+            $this->setFactor(Factor::CANONICAL, $canonical);
+            $this->setFactor(Factor::CANONICAL_ORIGIN, [
+                'canonical' => $canonical,
+                'documentUrl' => $documentUrl,
+            ]);
+            $this->setFactor(Factor::ROBOTS, $this->parser->getRobotsDirectives());
+            $this->setFactor(Factor::LANGUAGE, $this->parser->getLanguage());
+            $links = $this->parser->getLinks();
+            $hrefs = array_map(fn (array $link): string => $link['href'], $links);
+            $this->setFactor(Factor::LINKS_INTERNAL, [
+                'links' => $hrefs,
+                'documentUrl' => $documentUrl,
+            ]);
+            $this->setFactor(Factor::LINKS_TEXT, $links);
+        } else {
+            foreach ([
+                Factor::CANONICAL,
+                Factor::CANONICAL_ORIGIN,
+                Factor::ROBOTS,
+                Factor::LANGUAGE,
+                Factor::LINKS_INTERNAL,
+                Factor::LINKS_TEXT,
+            ] as $factor) {
+                $this->setFactor($factor, AbstractMetric::NOT_APPLICABLE);
+            }
+        }
     }
 
     /**

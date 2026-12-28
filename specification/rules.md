@@ -20,9 +20,15 @@ rule has one stable ID, one metric key and one or more legacy names.
 | `url.length` | `page.url.length` | `PageUrlLength` | url | warning | passed, failed, not_applicable |
 | `page.load_time` | `page.loadtime` | `PageLoadTime` | performance | warning, error | passed, failed, not_applicable |
 | `meta.tags` | `page.meta` | `PageMeta` | metadata | warning, error | passed, failed |
+| `meta.canonical` | `page.canonical` | `PageCanonical` | metadata | warning | passed, failed, not_applicable |
+| `meta.canonical.cross_origin` | `page.canonicalorigin` | `PageCanonicalOrigin` | metadata | warning | passed, failed, not_applicable |
+| `meta.robots` | `page.robots` | `PageRobots` | metadata | warning, error | passed, failed, not_applicable |
 | `structure.headings` | `page.headers` | `PageHeaders` | structure | warning, error | passed, failed |
+| `structure.language` | `page.language` | `PageLanguage` | structure | warning | passed, failed, not_applicable |
 | `content.size` | `page.content.size` | `PageContentSize` | content | warning, error | passed, failed |
 | `content.ratio` | `page.content.ratio` | `PageContentRatio` | content | warning, error | passed, failed |
+| `links.internal` | `page.links.internal` | `PageLinksInternal` | links | warning | passed, failed, not_applicable |
+| `links.text` | `page.links.text` | `PageLinksText` | links | warning | passed, failed, not_applicable |
 | `images.alt` | `page.alts` | `PageAlts` | images | warning | passed, failed |
 | `keyword.density` | `page.keyworddensity` | `PageKeywordDensity` | keyword | warning | passed, failed |
 | `keyword.density.focus` | `page.keyworddensity` | `KeywordDensityKeyword` | keyword | warning | passed, failed |
@@ -34,6 +40,7 @@ rule has one stable ID, one metric key and one or more legacy names.
 | `keyword.headings` | `page.keyword.headers` | `PageKeywordHeaders` | keyword | warning, error | passed, failed |
 | `resources.robots` | `file.robots` | `FileRobots` | resources | warning | passed, failed |
 | `resources.sitemap` | `file.sitemap` | `FileSitemap` | resources | warning | passed, failed |
+| `http.x_robots_tag` | `page.x_robots_tag` | `PageXRobotsTag` | transport | warning, error | passed, failed, not_applicable |
 
 ## Notes
 

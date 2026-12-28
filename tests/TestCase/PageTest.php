@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\TestCase;
 
+use SeoAnalyzer\HttpClient\FetcherInterface;
 use SeoAnalyzer\Metric\Page\Content\SizeMetric;
 use SeoAnalyzer\Metric\RuleRegistry;
 use SeoAnalyzer\Page;
@@ -11,16 +12,29 @@ use Tests\TestCase;
 
 final class PageTest extends TestCase
 {
-    public function testConstructor(): void
+    public function testConstructorDoesNotFetch(): void
     {
         $url = 'https://www.example.org';
-        $html = '<html lang="en"><body><p>testing</p></body></html>';
-        $clientMock = $this->getFetcherMock($html);
-        $page = new Page($url, 'en_GB', $clientMock);
+        $fetcher = $this->createMock(FetcherInterface::class);
+        $fetcher->expects(self::never())->method('fetch');
 
-        self::assertSame($html, $page->content);
+        $page = new Page($url, 'en_GB', $fetcher);
+
+        self::assertNull($page->content);
         self::assertSame($url, $page->url);
         self::assertSame('en_GB', $page->locale);
+    }
+
+    public function testParseFetchesTheContentLazily(): void
+    {
+        $html = '<html lang="en"><body><p>testing</p></body></html>';
+        $page = new Page('https://www.example.org', 'en_GB', $this->getFetcherMock($html));
+
+        self::assertNull($page->content);
+
+        $page->parse();
+
+        self::assertSame($html, $page->content);
     }
 
     public function testConstructorSetsLocaleFromConfig(): void

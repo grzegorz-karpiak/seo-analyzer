@@ -122,9 +122,15 @@ IDs (D-017). The catalog is `specification/rules.json`.
 | `PageUrlLength` | `url.length` |
 | `PageLoadTime` | `page.load_time` |
 | `PageMeta` | `meta.tags` |
+| `PageCanonical` | `meta.canonical` |
+| `PageCanonicalOrigin` | `meta.canonical.cross_origin` |
+| `PageRobots` | `meta.robots` |
 | `PageHeaders` | `structure.headings` |
+| `PageLanguage` | `structure.language` |
 | `PageContentSize` | `content.size` |
 | `PageContentRatio` | `content.ratio` |
+| `PageLinksInternal` | `links.internal` |
+| `PageLinksText` | `links.text` |
 | `PageAlts` | `images.alt` |
 | `PageKeywordDensity` | `keyword.density` |
 | `KeywordDensityKeyword` | `keyword.density.focus` |
@@ -134,6 +140,7 @@ IDs (D-017). The catalog is `specification/rules.json`.
 | `KeywordTitle` | `keyword.title` |
 | `KeywordDescription` | `keyword.description` |
 | `PageKeywordHeaders` | `keyword.headings` |
+| `PageXRobotsTag` | `http.x_robots_tag` |
 | `FileRobots` | `resources.robots` |
 | `FileSitemap` | `resources.sitemap` |
 
@@ -156,6 +163,19 @@ IDs (D-017). The catalog is `specification/rules.json`.
 - A consumer with a custom transport implements
   `fetch(string $url, array $options = []): FetchResponse` - see
   `examples/custom_fetcher.php`.
+
+## Page fetching
+
+`Page` no longer performs network I/O when it is constructed: `new Page($url)`
+only normalizes and validates the URL and sets the URL-only factors.
+`Page::parse()` (or an explicit `Page::getContent()`) fetches the document
+lazily and keeps the cache-backed path for direct `Page` usage.
+
+`Analyzer::analyze()` reuses the response already fetched by
+`AnalysisContext`, so `analyzeUrl()` still performs exactly one HTTP request.
+The `ssl` factor now comes from the final URL scheme instead of a separate
+HTTPS probe, and the protected `Page::getSSLResponseCode()` method is removed;
+subclasses that relied on it must inspect the URL scheme themselves.
 
 ## Error codes
 
@@ -186,9 +206,9 @@ or be localized. The full list is in [README.md](README.md#error-codes).
 ## Behaviour changes
 
 - In HTML mode (analyzing a string or a file), the transport-dependent metrics
-  `PageSSL`, `PageRedirect`, `PageUrlLength` and `PageLoadTime` report a neutral
-  "not applicable in HTML mode" result with zero impact instead of guessing
-  from missing HTTP metadata.
+  `PageSSL`, `PageRedirect`, `PageUrlLength`, `PageLoadTime` and `PageXRobotsTag`
+  report a neutral "not applicable in HTML mode" result with zero impact instead
+  of guessing from missing HTTP metadata.
 - Metrics are rebuilt for every analysis: reusing one `Analyzer` for another
   page no longer returns the previous page's results.
 - Empty HTML input is analyzed as an empty page instead of throwing.
